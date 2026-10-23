@@ -27,6 +27,16 @@ if(CMAKE_COMPILER_IS_GNUCXX OR CMAKE_CXX_COMPILER_ID MATCHES "Clang")
   add_compile_options(-Wall -Wextra -Wpedantic)
 endif()
 
+option(RVIZ_COMMON_ENABLE_PCH
+  "Precompile common Qt6/std headers to speed up rviz_common compilation"
+  ON)
+if(APPLE)
+  set(RVIZ_COMMON_ENABLE_PCH OFF)
+endif()
+if(CMAKE_VERSION VERSION_LESS 3.16)
+  set(RVIZ_COMMON_ENABLE_PCH OFF)
+endif()
+
 find_package(ament_cmake REQUIRED)
 # do find_package(rviz_ogre_vendor) first to make sure the custom OGRE is found
 find_package(rviz_ogre_vendor REQUIRED)
@@ -280,6 +290,10 @@ target_link_libraries(rviz_common PRIVATE
 # Causes the visibility macros to use dllexport rather than dllimport,
 # which is appropriate when building the dll but not consuming it.
 target_compile_definitions(rviz_common PRIVATE "RVIZ_COMMON_BUILDING_LIBRARY")
+
+if(RVIZ_COMMON_ENABLE_PCH)
+  target_precompile_headers(rviz_common PRIVATE src/rviz_common/precompile.hpp)
+endif()
 
 ament_export_dependencies(
   geometry_msgs
