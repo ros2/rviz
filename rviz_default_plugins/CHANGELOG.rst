@@ -2,6 +2,12 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Fix out-of-bounds read in ROSImageTexture::update() (backport `#1943 <https://github.com/ros2/rviz/issues/1943>`_) (`#1954 <https://github.com/ros2/rviz/issues/1954>`_)
+* Fix out-of-bounds read in RGB8 point cloud transformer (`#1941 <https://github.com/ros2/rviz/issues/1941>`_) (`#1946 <https://github.com/ros2/rviz/issues/1946>`_)
+* Contributors: mergify[bot]
+
 15.0.16 (2026-11-24)
 --------------------
 * Destroy point cloud transformers before their factory (`#1912 <https://github.com/ros2/rviz/issues/1912>`_) (`#1933 <https://github.com/ros2/rviz/issues/1933>`_)
