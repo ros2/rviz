@@ -2,8 +2,8 @@
 Changelog for package rviz_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+15.0.17 (2026-11-28)
+--------------------
 * Fix out-of-bounds reads in DepthCloud display (backport `#1942 <https://github.com/ros2/rviz/issues/1942>`_) (`#1958 <https://github.com/ros2/rviz/issues/1958>`_)
 * Remove commented-out tf2_ros/message_filter.h include (`#1944 <https://github.com/ros2/rviz/issues/1944>`_) (`#1950 <https://github.com/ros2/rviz/issues/1950>`_)
 * Contributors: mergify[bot]
