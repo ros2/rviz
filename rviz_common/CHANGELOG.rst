@@ -2,6 +2,13 @@
 Changelog for package rviz_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Fix out-of-bounds reads in DepthCloud display (`#1942 <https://github.com/ros2/rviz/issues/1942>`_) (`#1957 <https://github.com/ros2/rviz/issues/1957>`_)
+* Remove commented-out tf2_ros/message_filter.h include (`#1944 <https://github.com/ros2/rviz/issues/1944>`_) (`#1949 <https://github.com/ros2/rviz/issues/1949>`_)
+* Fix use-after-free when removing displays (emit displayRemoved before beginRemove) (`#1925 <https://github.com/ros2/rviz/issues/1925>`_) (`#1940 <https://github.com/ros2/rviz/issues/1940>`_)
+* Contributors: mergify[bot]
+
 15.3.0 (2026-11-24)
 -------------------
 

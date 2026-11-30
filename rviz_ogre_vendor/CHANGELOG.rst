@@ -2,6 +2,9 @@
 Changelog for package rviz_ogre_vendor
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+
 15.3.0 (2026-11-24)
 -------------------
 * Removed unused variable to supress warning (`#1812 <https://github.com/ros2/rviz/issues/1812>`_) (`#1916 <https://github.com/ros2/rviz/issues/1916>`_)
