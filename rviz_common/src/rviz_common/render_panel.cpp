@@ -51,9 +51,6 @@
 #include "rviz_common/view_controller.hpp"
 #include "rviz_common/viewport_mouse_event.hpp"
 
-// #include "rviz/visualization_manager.h"
-// #include "rviz/window_manager_interface.h"
-
 namespace rviz_common
 {
 
