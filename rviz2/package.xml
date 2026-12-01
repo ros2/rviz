@@ -34,20 +34,12 @@
   <!-- this ensures some basic plugins are available when installing just rviz2 -->
   <exec_depend>rviz_default_plugins</exec_depend>
 
-  <!-- For RViz 1 to 2 conversion script -->
-  <exec_depend>python3</exec_depend>
-
   <depend>rviz_common</depend>
   <depend>rviz_ogre_vendor</depend>
 
   <test_depend>ament_lint_common</test_depend>
   <test_depend>ament_cmake_lint_cmake</test_depend>
-  <test_depend>ament_cmake_pytest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
-  <test_depend>geometry_msgs</test_depend>
-  <test_depend>python3-yaml</test_depend>
-  <test_depend>rclcpp</test_depend>
-  <test_depend>sensor_msgs</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
