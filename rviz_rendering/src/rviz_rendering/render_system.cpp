@@ -230,7 +230,7 @@ RenderSystem::setupShaderGenerator()
   auto result = ament_index_cpp::get_resource("packages", "rviz_ogre_vendor");
   if (result.resourcePath) {
     const std::filesystem::path ogre_media =
-      result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "share" / "OGRE-14.5" / "Media";
+      result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "share" / "OGRE-14.6" / "Media";
     const std::string group =
       Ogre::ResourceGroupManager::INTERNAL_RESOURCE_GROUP_NAME;
     auto & rgm = Ogre::ResourceGroupManager::getSingleton();
