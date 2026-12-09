@@ -32,6 +32,7 @@
 
 #include <algorithm>
 #include <limits>
+#include <functional>
 #include <memory>
 #include <set>
 #include <string>
@@ -39,6 +40,8 @@
 #include <utility>
 
 #include <OgreCamera.h>
+#include <OgreFrameListener.h>
+#include <OgreRoot.h>
 #include <OgreSceneManager.h>
 #include <OgreSceneNode.h>
 #include <OgreViewport.h>
@@ -156,6 +159,7 @@ PointCloudCommon::PointCloudCommon(rviz_common::Display * display)
     "Max Points Per Pixel", 0.0f,
     "Level of detail: parts of the cloud that are small on screen are drawn with at most this "
     "many points per pixel they cover. Speeds up large or accumulated clouds viewed from afar. "
+    "The budget is per display: two displays may each draw this many points per pixel. "
     "0 draws every point.",
     display_, SLOT(updateScreenDensity()), this);
   screen_density_property_->setMin(0);
@@ -180,8 +184,31 @@ PointCloudCommon::PointCloudCommon(rviz_common::Display * display)
     this, SLOT(setColorTransformerOptions(rviz_common::properties::EnumProperty*)));
 }
 
+namespace
+{
+// Runs a callback when Ogre starts a frame, i.e. after all displays and the view were updated.
+class FrameStartedListener : public Ogre::FrameListener
+{
+public:
+  explicit FrameStartedListener(std::function<void()> callback)
+  : callback_(std::move(callback)) {}
+
+  bool frameStarted(const Ogre::FrameEvent &) override
+  {
+    callback_();
+    return true;
+  }
+
+private:
+  std::function<void()> callback_;
+};
+}  // namespace
+
 PointCloudCommon::~PointCloudCommon()
 {
+  if (level_of_detail_listener_ && Ogre::Root::getSingletonPtr()) {
+    Ogre::Root::getSingletonPtr()->removeFrameListener(level_of_detail_listener_.get());
+  }
   // The transformers must be destroyed before transformer_factory_, whose class loader
   // may unload the plugin library that contains their code.
   transformers_.clear();
@@ -196,6 +223,14 @@ void PointCloudCommon::initialize(
   context_ = context;
   scene_node_ = scene_node;
   clock_ = context->getClock();
+
+  // The view is updated after the displays, so the budget is computed when the frame starts,
+  // with the camera as it is drawn.
+  if (Ogre::Root::getSingletonPtr()) {
+    level_of_detail_listener_ = std::make_unique<FrameStartedListener>(
+      [this]() {updateLevelOfDetail();});
+    Ogre::Root::getSingletonPtr()->addFrameListener(level_of_detail_listener_.get());
+  }
 
   updateStyle();
   updateBillboardSize();
@@ -292,7 +327,14 @@ void PointCloudCommon::updateLevelOfDetail()
   auto view_manager = context_->getViewManager();
   auto view = view_manager ? view_manager->getCurrent() : nullptr;
   Ogre::Camera * camera = view ? view->getCamera() : nullptr;
-  if (points_per_pixel <= 0.0f || !camera || !camera->getViewport()) {
+  if (points_per_pixel <= 0.0f) {
+    return;  // setLevelOfDetail(false) already removed the budget.
+  }
+  if (!camera || !camera->getViewport()) {
+    // Do not keep a budget, or the camera it was computed for, that no view uses anymore.
+    for (auto const & cloud_info : cloud_infos_) {
+      cloud_info->cloud_->setPointBudget(std::numeric_limits<size_t>::max());
+    }
     return;
   }
   const double screen_area = static_cast<double>(camera->getViewport()->getActualWidth()) *
@@ -425,7 +467,6 @@ void PointCloudCommon::update(std::chrono::nanoseconds wall_dt, std::chrono::nan
   removeObsoleteCloudInfos();
 
   insertNewClouds(point_decay_time, now);
-  updateLevelOfDetail();
 
   updateTransformerProperties();
   updateStatus();
@@ -785,9 +826,9 @@ void PointCloudCommon::setProblematicPointsToInfinity(V_PointCloudPoint & cloud_
 {
   for (auto & cloud_point : cloud_points) {
     if (!rviz_common::validateFloats(cloud_point.position)) {
-      cloud_point.position.x = 999999.0f;
-      cloud_point.position.y = 999999.0f;
-      cloud_point.position.z = 999999.0f;
+      cloud_point.position.x = rviz_rendering::PointCloud::kInvalidPointCoordinate;
+      cloud_point.position.y = rviz_rendering::PointCloud::kInvalidPointCoordinate;
+      cloud_point.position.z = rviz_rendering::PointCloud::kInvalidPointCoordinate;
     }
   }
 }

@@ -67,6 +67,11 @@
 
 #endif
 
+namespace Ogre
+{
+class FrameListener;
+}  // namespace Ogre
+
 namespace rviz_common
 {
 
@@ -259,6 +264,9 @@ private:
   bool needs_retransform_;
 
   std::unique_ptr<PointCloudTransformerFactory> transformer_factory_;
+
+  /// Calls updateLevelOfDetail() when a frame starts, once the camera has moved for it.
+  std::unique_ptr<Ogre::FrameListener> level_of_detail_listener_;
 
   rviz_common::Display * display_;
   rviz_common::DisplayContext * context_;

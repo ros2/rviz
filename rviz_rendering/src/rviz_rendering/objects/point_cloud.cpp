@@ -502,6 +502,17 @@ void PointCloud::setColor(const Ogre::ColourValue & color)
   regenerateAll();
 }
 
+// Whether a point has a real position, i.e. is finite and not at kInvalidPointCoordinate.
+static bool isValidPoint(const Ogre::Vector3 & position)
+{
+  const bool finite =
+    std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z);
+  const bool placeholder = position.x == PointCloud::kInvalidPointCoordinate &&
+    position.y == PointCloud::kInvalidPointCoordinate &&
+    position.z == PointCloud::kInvalidPointCoordinate;
+  return finite && !placeholder;
+}
+
 // A step through [0, n) that visits every index once and spreads consecutive visits evenly
 // (golden ratio), so that any prefix of the visiting order is a uniform subset.
 static uint32_t lowDiscrepancyStride(uint32_t n)
@@ -554,9 +565,16 @@ static std::vector<uint32_t> levelOfDetailOrder(
   static_assert(3 * kBits + kIndexBits <= 64, "voxel code and index must fit in 64 bits");
   assert(n < (1u << kIndexBits));
 
+  // Points that are not valid are left out of the grid, which they would otherwise stretch so
+  // much that all valid points fall into a few voxels; they stay at the last level.
   Ogre::AxisAlignedBox box;
+  std::vector<uint32_t> valid;
+  valid.reserve(n);
   for (uint32_t i = 0; i < n; ++i) {
-    box.merge(first[i].position);
+    if (isValidPoint(first[i].position)) {
+      box.merge(first[i].position);
+      valid.push_back(i);
+    }
   }
   const Ogre::Real extent = box.isFinite() ? box.getSize().length() : 0.0f;
   std::vector<uint8_t> level(n, kLevels);
@@ -571,13 +589,14 @@ static std::vector<uint32_t> levelOfDetailOrder(
         return static_cast<uint64_t>(
           std::min(std::max(v * scale, 0.0f), static_cast<Ogre::Real>((1 << kBits) - 1)));
       };
-    std::vector<uint64_t> codes(n);
-    for (uint32_t i = 0; i < n; ++i) {
+    std::vector<uint64_t> codes(valid.size());
+    for (size_t k = 0; k < valid.size(); ++k) {
+      const uint32_t i = valid[k];
       const Ogre::Vector3 v = first[i].position - minimum;
-      codes[i] = (spreadBits(quantize(v.x)) << 2 | spreadBits(quantize(v.y)) << 1 |
+      codes[k] = (spreadBits(quantize(v.x)) << 2 | spreadBits(quantize(v.y)) << 1 |
         spreadBits(quantize(v.z))) << kIndexBits | i;
     }
-    std::vector<uint64_t> sorted(n);
+    std::vector<uint64_t> sorted(codes.size());
     for (int shift = kIndexBits; shift < 64; shift += 8) {
       uint32_t count[257] = {0};
       for (uint64_t code : codes) {
@@ -589,7 +608,7 @@ static std::vector<uint32_t> levelOfDetailOrder(
       }
       codes.swap(sorted);
     }
-    for (uint32_t k = 0; k < n; ++k) {
+    for (size_t k = 0; k < codes.size(); ++k) {
       const auto i = static_cast<uint32_t>(codes[k] & ((1u << kIndexBits) - 1));
       const uint64_t difference = k == 0 ? ~0ull : (codes[k] ^ codes[k - 1]) >> kIndexBits;
       if (difference != 0) {
@@ -677,7 +696,9 @@ void PointCloud::createRenderablesForPointsFrom(size_t offset)
 
     for (uint32_t i = 0; i < chunk_size; ++i) {
       auto current_point = chunk_start + (order.empty() ? i : order[i]);
-      internals.aabb.merge(current_point->position);
+      if (isValidPoint(current_point->position)) {
+        internals.aabb.merge(current_point->position);
+      }
       addPointToHardwareBuffer(
         internals, current_point,
         static_cast<uint32_t>(current_point - start_iterator),
@@ -700,9 +721,11 @@ PointCloud::RenderableInternals
 PointCloud::createNewRenderable(uint32_t number_of_points_to_be_added)
 {
   RenderableInternals internals;
-  internals.buffer_size = std::min<uint32_t>(
-    VERTEX_BUFFER_CAPACITY,
-    number_of_points_to_be_added * getVerticesPerPoint());
+  // In 64 bits: a large cloud times up to 36 vertices per point overflows 32 bits.
+  internals.buffer_size = static_cast<uint32_t>(
+    std::min<uint64_t>(
+      VERTEX_BUFFER_CAPACITY,
+      static_cast<uint64_t>(number_of_points_to_be_added) * getVerticesPerPoint()));
 
   internals.rend = createRenderable(internals.buffer_size, getRenderOperationType());
 
@@ -823,7 +846,9 @@ void PointCloud::popPoints(uint32_t num_points)
   point_count_ -= num_points;
 
   if (level_of_detail_) {
-    // The oldest points are spread over the buffers in level of detail order; rebuild them.
+    // The oldest points are spread over the buffers in level of detail order, so rebuild all
+    // buffers. This copies and re-sorts the whole cloud on every call; nothing in RViz pops
+    // points from a cloud with level of detail, which only PointCloudCommon enables.
     V_Point points = getPoints();
     points_.clear();
     clear();
@@ -878,7 +903,9 @@ void PointCloud::resetBoundingBoxForCurrentPoints()
   bounding_box_.setNull();
   for (uint32_t i = 0; i < point_count_; ++i) {
     Point & p = points_[i];
-    bounding_box_.merge(p.position);
+    if (isValidPoint(p.position)) {
+      bounding_box_.merge(p.position);
+    }
   }
 }
 

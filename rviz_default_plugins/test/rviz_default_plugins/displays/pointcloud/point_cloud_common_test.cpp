@@ -36,6 +36,9 @@
 
 #include <QCoreApplication>  // NOLINT: cpplint is unable to handle the include order here
 
+#include <OgreRenderOperation.h>  // NOLINT: cpplint is unable to handle the include order here
+#include <OgreRoot.h>  // NOLINT: cpplint is unable to handle the include order here
+
 #include "rclcpp/clock.hpp"
 
 #include "rviz_common/display.hpp"
@@ -356,6 +359,48 @@ TEST_F(PointCloudCommonTestFixture, status_counts_the_points_of_all_displayed_cl
   EXPECT_THAT(pointsStatus(parent_display_.get()), Eq("Showing [5] points from [2] messages"));
   EXPECT_THAT(
     rviz_default_plugins::findAllPointClouds(scene_manager_->getRootSceneNode()), SizeIs(2u));
+}
+
+size_t limitedVertexCount(rviz_rendering::PointCloud * point_cloud)
+{
+  size_t count = 0;
+  for (const auto & renderable : point_cloud->getRenderables()) {
+    Ogre::RenderOperation op;
+    renderable->getRenderOperation(op);
+    count += op.vertexData->vertexCount;
+  }
+  return count;
+}
+
+TEST_F(PointCloudCommonTestFixture, level_of_detail_budget_is_dropped_when_no_view_has_a_camera) {
+  point_cloud_common_->initialize(
+    context_.get(), scene_manager_->getRootSceneNode()->createChildSceneNode());
+  mockValidTransform();
+  EXPECT_CALL(*context_, getViewManager()).WillRepeatedly(Return(nullptr));
+  parent_display_->findProperty("Style")->setValue("Points");
+  parent_display_->findProperty("Max Points Per Pixel")->setValue(1.0f);
+
+  std::vector<rviz_default_plugins::Point> points;
+  for (int i = 0; i < 1000; ++i) {
+    points.push_back({static_cast<float>(i), 0, 0});
+  }
+  point_cloud_common_->addMessage(createPointCloud2WithPoints(points));
+  const auto zero = std::chrono::nanoseconds::zero();
+  point_cloud_common_->update(zero, zero);
+  auto point_cloud = rviz_default_plugins::findOnePointCloud(scene_manager_->getRootSceneNode());
+  ASSERT_THAT(point_cloud, NotNull());
+
+  // A budget left over from a camera that is gone.
+  auto camera = scene_manager_->createCamera("level_of_detail_test_camera");
+  point_cloud->setPointBudget(100, camera);
+  point_cloud->_notifyCurrentCamera(camera);
+  ASSERT_THAT(limitedVertexCount(point_cloud), Lt(1000u));
+
+  // The budget is computed when a frame starts, after the view was updated.
+  Ogre::Root::getSingletonPtr()->_fireFrameStarted();
+
+  EXPECT_THAT(limitedVertexCount(point_cloud), Eq(1000u));
+  scene_manager_->destroyCamera(camera);
 }
 
 int main(int argc, char ** argv)

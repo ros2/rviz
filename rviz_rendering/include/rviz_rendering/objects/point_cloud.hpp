@@ -102,6 +102,13 @@ public:
     RM_BOXES,
   };
 
+  /// Coordinate on all three axes of a point that is not valid (e.g. NaN in the message).
+  /**
+   * Such points keep their index (for selection), but are left out of the bounding boxes and are
+   * drawn last with level of detail.
+   */
+  static constexpr float kInvalidPointCoordinate = 999999.0f;
+
   RVIZ_RENDERING_PUBLIC
   PointCloud();
 
