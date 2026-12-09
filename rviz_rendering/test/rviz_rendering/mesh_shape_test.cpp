@@ -30,12 +30,15 @@
 
 #include <gmock/gmock.h>
 
+#include <OgreEntity.h>
 #include <OgreMesh.h>
+#include <OgreMeshManager.h>
 #include <OgreSubMesh.h>
 #include <OgreRoot.h>
 #include <OgreSceneNode.h>
 
 #include <memory>
+#include <string>
 
 #include "./ogre_testing_environment.hpp"
 #include "./scene_graph_introspection.hpp"
@@ -111,4 +114,41 @@ TEST_F(MeshShapeTestFixture, mesh_shape_test) {
   mesh_shape_visual->clear();
 
   EXPECT_THROW(object->convertToMesh("mesh"), Ogre::InvalidParametersException);
+}
+
+static std::unique_ptr<rviz_rendering::MeshShape> makeTriangle(
+  Ogre::SceneManager * scene_manager)
+{
+  auto mesh_shape = std::make_unique<rviz_rendering::MeshShape>(
+    scene_manager, scene_manager->getRootSceneNode());
+  mesh_shape->beginTriangles();
+  mesh_shape->addVertex(Ogre::Vector3(0, 0, 0));
+  mesh_shape->addVertex(Ogre::Vector3(1, 0, 0));
+  mesh_shape->addVertex(Ogre::Vector3(0, 1, 0));
+  mesh_shape->endTriangles();
+  return mesh_shape;
+}
+
+TEST_F(MeshShapeTestFixture, clear_removes_the_converted_mesh) {
+  auto mesh_shape = makeTriangle(Ogre::Root::getSingletonPtr()->createSceneManager());
+  ASSERT_NE(nullptr, mesh_shape->getEntity());
+  const std::string mesh_name = mesh_shape->getEntity()->getMesh()->getName();
+  ASSERT_TRUE(Ogre::MeshManager::getSingleton().resourceExists(mesh_name));
+
+  mesh_shape->clear();
+
+  EXPECT_EQ(nullptr, mesh_shape->getEntity());
+  EXPECT_FALSE(Ogre::MeshManager::getSingleton().resourceExists(mesh_name));
+}
+
+TEST_F(MeshShapeTestFixture, clear_tolerates_a_mesh_already_removed_from_the_manager) {
+  auto mesh_shape = makeTriangle(Ogre::Root::getSingletonPtr()->createSceneManager());
+  ASSERT_NE(nullptr, mesh_shape->getEntity());
+
+  // What rviz_common::VisualizationFrame::reset() does before resetting the displays.
+  Ogre::MeshManager::getSingleton().removeAll();
+
+  EXPECT_NO_THROW(mesh_shape->clear());
+  EXPECT_EQ(nullptr, mesh_shape->getEntity());
+  EXPECT_NO_THROW(mesh_shape.reset());
 }
