@@ -252,20 +252,31 @@ TEST_F(PointCloudTestFixture, colors_survive_repeated_regeneration_unchanged) {
   }
   auto point_cloud = std::make_shared<rviz_rendering::PointCloud>();
   point_cloud->addPoints(points.begin(), points.end());
-  const auto before = point_cloud->getPoints();
 
-  // Selection regenerates the buffers twice per pick.
+  // The cloud keeps colours at the 8 bit precision of its hardware buffers.
+  auto as_stored = [](const Ogre::ColourValue & color) {
+      Ogre::ColourValue stored;
+      stored.setAsRGBA(color.getAsRGBA());
+      return stored;
+    };
+  auto expect_input_points = [&](const std::vector<rviz_rendering::PointCloud::Point> & actual) {
+      ASSERT_THAT(actual, SizeIs(points.size()));
+      for (size_t i = 0; i < points.size(); ++i) {
+        EXPECT_THAT(actual[i].color, Eq(as_stored(points[i].color))) << "point " << i;
+        EXPECT_THAT(actual[i].position, Vector3Eq(points[i].position)) << "point " << i;
+      }
+    };
+  expect_input_points(point_cloud->getPoints());
+
+  // Selection regenerates the buffers twice per pick. The extra style change makes the number of
+  // regenerations odd, so an error that a second regeneration undoes (e.g. swapped channels) shows.
   for (int i = 0; i < 10; ++i) {
     point_cloud->setColorByIndex(true);
     point_cloud->setColorByIndex(false);
   }
+  point_cloud->setRenderMode(rviz_rendering::PointCloud::RM_SQUARES);
 
-  const auto after = point_cloud->getPoints();
-  ASSERT_THAT(after, SizeIs(before.size()));
-  for (size_t i = 0; i < before.size(); ++i) {
-    EXPECT_THAT(after[i].color, Eq(before[i].color));
-    EXPECT_THAT(after[i].position, Vector3Eq(before[i].position));
-  }
+  expect_input_points(point_cloud->getPoints());
 }
 
 TEST_F(PointCloudTestFixture, addPoints_by_move_releases_the_memory_of_the_vector) {
