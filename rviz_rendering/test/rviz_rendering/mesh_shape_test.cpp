@@ -30,12 +30,15 @@
 
 #include <gmock/gmock.h>
 
+#include <OgreEntity.h>
 #include <OgreMesh.h>
+#include <OgreMeshManager.h>
 #include <OgreSubMesh.h>
 #include <OgreRoot.h>
 #include <OgreSceneNode.h>
 
 #include <memory>
+#include <string>
 
 #include "./ogre_testing_environment.hpp"
 #include "./scene_graph_introspection.hpp"
@@ -111,4 +114,71 @@ TEST_F(MeshShapeTestFixture, mesh_shape_test) {
   mesh_shape_visual->clear();
 
   EXPECT_THROW(object->convertToMesh("mesh"), Ogre::InvalidParametersException);
+}
+
+static std::unique_ptr<rviz_rendering::MeshShape> makeTriangle(
+  Ogre::SceneManager * scene_manager)
+{
+  auto mesh_shape = std::make_unique<rviz_rendering::MeshShape>(
+    scene_manager, scene_manager->getRootSceneNode());
+  mesh_shape->beginTriangles();
+  mesh_shape->addVertex(Ogre::Vector3(0, 0, 0));
+  mesh_shape->addVertex(Ogre::Vector3(1, 0, 0));
+  mesh_shape->addVertex(Ogre::Vector3(0, 1, 0));
+  mesh_shape->endTriangles();
+  return mesh_shape;
+}
+
+TEST_F(MeshShapeTestFixture, clear_removes_the_converted_mesh) {
+  auto mesh_shape = makeTriangle(Ogre::Root::getSingletonPtr()->createSceneManager());
+  ASSERT_NE(nullptr, mesh_shape->getEntity());
+  const std::string mesh_name = mesh_shape->getEntity()->getMesh()->getName();
+  ASSERT_TRUE(Ogre::MeshManager::getSingleton().resourceExists(mesh_name));
+
+  mesh_shape->clear();
+
+  EXPECT_EQ(nullptr, mesh_shape->getEntity());
+  EXPECT_FALSE(Ogre::MeshManager::getSingleton().resourceExists(mesh_name));
+}
+
+// Drop the shape's mesh from the MeshManager behind its back, as the
+// MeshManager::removeAll() in rviz_common::VisualizationFrame::reset() does.
+static void removeMeshFromManager(rviz_rendering::MeshShape & mesh_shape)
+{
+  const Ogre::MeshPtr & mesh = mesh_shape.getEntity()->getMesh();
+  Ogre::MeshManager::getSingleton().remove(mesh->getName(), mesh->getGroup());
+}
+
+TEST_F(MeshShapeTestFixture, clear_tolerates_a_mesh_already_removed_from_the_manager) {
+  auto mesh_shape = makeTriangle(Ogre::Root::getSingletonPtr()->createSceneManager());
+  ASSERT_NE(nullptr, mesh_shape->getEntity());
+  removeMeshFromManager(*mesh_shape);
+
+  EXPECT_NO_THROW(mesh_shape->clear());
+  EXPECT_EQ(nullptr, mesh_shape->getEntity());
+}
+
+TEST_F(MeshShapeTestFixture, destructor_tolerates_a_mesh_already_removed_from_the_manager) {
+  auto mesh_shape = makeTriangle(Ogre::Root::getSingletonPtr()->createSceneManager());
+  ASSERT_NE(nullptr, mesh_shape->getEntity());
+  removeMeshFromManager(*mesh_shape);
+
+  // A throw here escapes a destructor and terminates the test binary.
+  mesh_shape.reset();
+}
+
+TEST_F(MeshShapeTestFixture, clear_leaves_a_different_mesh_with_the_same_name_alone) {
+  auto mesh_shape = makeTriangle(Ogre::Root::getSingletonPtr()->createSceneManager());
+  ASSERT_NE(nullptr, mesh_shape->getEntity());
+  const Ogre::MeshPtr own_mesh = mesh_shape->getEntity()->getMesh();
+  removeMeshFromManager(*mesh_shape);
+
+  auto & mesh_manager = Ogre::MeshManager::getSingleton();
+  const Ogre::MeshPtr other_mesh =
+    mesh_manager.createManual(own_mesh->getName(), own_mesh->getGroup());
+
+  mesh_shape->clear();
+
+  EXPECT_EQ(other_mesh, mesh_manager.getByName(own_mesh->getName(), own_mesh->getGroup()));
+  mesh_manager.remove(other_mesh);
 }
