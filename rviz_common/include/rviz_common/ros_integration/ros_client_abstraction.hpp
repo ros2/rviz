@@ -54,10 +54,7 @@ public:
 
   // TODO(wjwwood): Figure out which exceptions can be raised and document them
   //                consider consolidating all possible exceptions to a few
-  //                exceptions defined in this library, to avoid inconsistent
-  //                exceptions based on the underly ROS version.
-  //                Also define an exception for repeated calls to this function
-  //                under ROS 1, which will not be allowed.
+  //                exceptions defined in this library.
   /// Initialize ROS, create the ROS node and return it (inside a weak pointer).
   /**
    * argc and argv maybe mutate to remove any command line arguments consumed by ROS.

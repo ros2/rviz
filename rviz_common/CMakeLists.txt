@@ -137,7 +137,6 @@ set(rviz_common_headers_to_moc
   include/rviz_common/visualization_frame.hpp
   src/rviz_common/widget_geometry_change_detector.hpp
   include/rviz_common/ros_topic_display.hpp
-  include/rviz_common/ros_adapter_display.hpp
 )
 
 foreach(header "${rviz_common_headers_to_moc}")
@@ -421,6 +420,15 @@ if(BUILD_TESTING)
       rviz_ogre_vendor::OgreOverlay
       Qt6::Widgets
       yaml-cpp::yaml-cpp
+    )
+  endif()
+
+  ament_add_gmock(depth_cloud_mld_test
+    test/depth_cloud_mld_test.cpp
+  )
+  if(TARGET depth_cloud_mld_test)
+    target_link_libraries(depth_cloud_mld_test
+      rviz_common
     )
   endif()
 
