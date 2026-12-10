@@ -2,8 +2,8 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+15.3.2 (2026-12-09)
+-------------------
 * Support capsule geometry in robot links (`#1735 <https://github.com/ros2/rviz/issues/1735>`_) (`#1962 <https://github.com/ros2/rviz/issues/1962>`_)
   (cherry picked from commit d5a251aec79bcb158ec835f88751e08d3dc472d9)
   Co-authored-by: Yixuan Xu <109468061+mzl2233@users.noreply.github.com>
