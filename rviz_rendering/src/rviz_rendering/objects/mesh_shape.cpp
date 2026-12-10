@@ -142,7 +142,14 @@ void MeshShape::clear()
 {
   if (entity_) {
     entity_->detachFromParent();
-    Ogre::MeshManager::getSingleton().remove(entity_->getMesh()->getName());
+    // The mesh may already be gone from the MeshManager, e.g. after the Reset
+    // button's MeshManager::removeAll(). Removing it by name would then throw,
+    // and since clear() runs from the destructor, terminate the process.
+    auto & mesh_manager = Ogre::MeshManager::getSingleton();
+    const Ogre::MeshPtr & mesh = entity_->getMesh();
+    if (mesh_manager.getByName(mesh->getName(), mesh->getGroup()) == mesh) {
+      mesh_manager.remove(mesh);
+    }
     scene_manager_->destroyEntity(entity_);
     entity_ = nullptr;
   }
