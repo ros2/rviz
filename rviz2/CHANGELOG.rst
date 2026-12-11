@@ -2,8 +2,8 @@
 Changelog for package rviz2
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.1.0 (2026-12-11)
+-------------------
 * Remove ROS 1 remnants (`#1964 <https://github.com/ros2/rviz/issues/1964>`_)
   Remove the leftovers from the ROS 1 to ROS 2 transition:
   - The rviz1_to_rviz2.py config conversion script, its test, and the

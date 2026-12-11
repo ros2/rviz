@@ -2,8 +2,8 @@
 Changelog for package rviz_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.1.0 (2026-12-11)
+-------------------
 * Stop running moc against ros_adapter_display.hpp (`#1965 <https://github.com/ros2/rviz/issues/1965>`_)
   It doesn't have any Q_OBJECT in it, so running the moc
   generated against it was a no-op and printed a warning.

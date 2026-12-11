@@ -2,8 +2,8 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.1.0 (2026-12-11)
+-------------------
 * Store point cloud colours packed like the hardware buffers (`#1905 <https://github.com/ros2/rviz/issues/1905>`_)
   Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
   Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>

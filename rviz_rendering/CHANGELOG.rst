@@ -2,8 +2,8 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.1.0 (2026-12-11)
+-------------------
 * Fix MeshShape::clear() crash on an already-removed mesh (`#1966 <https://github.com/ros2/rviz/issues/1966>`_)
   VisualizationFrame::reset() calls Ogre::MeshManager::removeAll() before
   resetting the displays. A MeshShape that outlives that (e.g. MoveIt's
