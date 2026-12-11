@@ -2,6 +2,20 @@
 Changelog for package rviz2
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Remove ROS 1 remnants (`#1964 <https://github.com/ros2/rviz/issues/1964>`_)
+  Remove the leftovers from the ROS 1 to ROS 2 transition:
+  - The rviz1_to_rviz2.py config conversion script, its test, and the
+  test configs that only fed that test.
+  - The send_lots_of_points_node test tool, which nothing uses.
+  - The ROS 1 to ROS 2 plugin migration guide.
+  - The rviz2 dependencies that were only needed by the above.
+  - ROS 1 wording in a TODO and commented-out ROS 1 includes in
+  rviz_common.
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Contributors: Chris Lalancette
+
 17.0.0 (2026-11-24)
 -------------------
 * Remove ROS 1 leftovers (`#1930 <https://github.com/ros2/rviz/issues/1930>`_)

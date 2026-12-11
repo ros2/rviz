@@ -2,6 +2,48 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Fix MeshShape::clear() crash on an already-removed mesh (`#1966 <https://github.com/ros2/rviz/issues/1966>`_)
+  VisualizationFrame::reset() calls Ogre::MeshManager::removeAll() before
+  resetting the displays. A MeshShape that outlives that (e.g. MoveIt's
+  attached-body shapes) then calls MeshManager::remove() by name on a mesh
+  the manager no longer knows, which throws. Because clear() runs from
+  ~MeshShape(), the exception terminates rviz:
+  RuntimeAssertionException: attempting to remove unknown resource:
+  ConvertedMeshShape@N in group General
+  Only remove the mesh if it is still the one registered under its name
+  and group.
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* Store point cloud colours packed like the hardware buffers (`#1905 <https://github.com/ros2/rviz/issues/1905>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Release transformed points once they are in the point cloud (`#1904 <https://github.com/ros2/rviz/issues/1904>`_)
+  CloudInfo::transformed_points\_ and the rviz_rendering::PointCloud built
+  from it held the same points, so every displayed point was kept in RAM
+  twice (28 bytes each), on top of the message.
+  Free transformed_points\_ right after the cloud is built, and read
+  positions for selection and the point count for the status from the
+  cloud instead (new PointCloud::getPoint() and getNumPoints()). With 1000
+  accumulated KITTI scans (121M points) resident memory went from 27.4 to
+  25.3 GiB.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Share materials between point clouds (`#1903 <https://github.com/ros2/rviz/issues/1903>`_)
+  Every PointCloud cloned six materials (one per style), only so that
+  setAlpha() could switch their blending mode per cloud. Everything else
+  that differs between clouds (size, alpha, highlight, pick colour) is
+  already passed per renderable as custom parameters.
+  Keep one shared clone per style and blending mode instead. Creating a
+  cloud no longer clones and loads six materials, and Ogre can render
+  renderables of many clouds in one pass instead of switching material for
+  every cloud. With 4541 small accumulated clouds (KITTI 00, every 100th
+  point) the median frame time went from 27.3 to 12.6 ms, and resident
+  memory from 1032 to 785 MiB.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Contributors: Eric Su, taeraemon
+
 17.0.0 (2026-11-24)
 -------------------
 * Do not attach point cloud renderables to the scene node (`#1902 <https://github.com/ros2/rviz/issues/1902>`_)

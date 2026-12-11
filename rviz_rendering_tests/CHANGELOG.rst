@@ -2,6 +2,14 @@
 Changelog for package rviz_rendering_tests
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Avoid -Warray-bounds warning in createPaddedTriangle (GCC 15) (`#1938 <https://github.com/ros2/rviz/issues/1938>`_)
+  Allocate the full padded size up front and copy the triangle in, instead
+  of constructing from the triangle and resizing, which GCC 15 flags as an
+  out-of-bounds memset.
+* Contributors: Michael Carroll
+
 17.0.0 (2026-11-24)
 -------------------
 * Support embedded meshes in MESH_RESOURCE markers (`#1900 <https://github.com/ros2/rviz/issues/1900>`_)

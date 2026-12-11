@@ -2,6 +2,45 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Store point cloud colours packed like the hardware buffers (`#1905 <https://github.com/ros2/rviz/issues/1905>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Fix out-of-bounds read in ROSImageTexture::update() (`#1943 <https://github.com/ros2/rviz/issues/1943>`_)
+  An `Image` with less data than its width and height require makes RViz
+  read out of bounds and crash.
+  `update()` uploads `width * height` pixels from the (possibly converted)
+  image data, but only checks the data size when repacking padded rows.
+  `Ogre::Image::loadRawData()` used to reject data of the wrong size, but
+  https://github.com/ros2/rviz/pull/1740 replaced it with
+  `blitFromMemory()`, which does not check it.
+  Return `false` if the data is too small for the image dimensions.
+  No backport needed: no non-EOL distro has `#1740 <https://github.com/ros2/rviz/issues/1740>`_. If it gets backported
+  (e.g., https://github.com/ros2/rviz/pull/1835 for Lyrical), this should
+  be backported along with it.
+* Fix out-of-bounds read in RGB8 point cloud transformer (`#1941 <https://github.com/ros2/rviz/issues/1941>`_)
+  A `PointCloud2` whose `rgb`/`rgba` field offset points past the end of
+  the point data makes RViz read out of bounds and crash
+  (CVE-2026-134048).
+  `RGB8PCTransformer::transform()` reads 4 bytes at the field offset for
+  each point, but nothing validates the offset: the only upstream check
+  compares `data.size()` to `width * height * point_step`.
+  Return `false` if the last color read would go past the end of the data.
+  This should be backported to Lyrical, Jazzy, and Humble.
+* Release transformed points once they are in the point cloud (`#1904 <https://github.com/ros2/rviz/issues/1904>`_)
+  CloudInfo::transformed_points\_ and the rviz_rendering::PointCloud built
+  from it held the same points, so every displayed point was kept in RAM
+  twice (28 bytes each), on top of the message.
+  Free transformed_points\_ right after the cloud is built, and read
+  positions for selection and the point count for the status from the
+  cloud instead (new PointCloud::getPoint() and getNumPoints()). With 1000
+  accumulated KITTI scans (121M points) resident memory went from 27.4 to
+  25.3 GiB.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Contributors: Christophe Bedard, taeraemon
+
 17.0.0 (2026-11-24)
 -------------------
 * Remove ROS 1 leftovers (`#1930 <https://github.com/ros2/rviz/issues/1930>`_)

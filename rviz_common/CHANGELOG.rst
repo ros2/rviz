@@ -2,6 +2,30 @@
 Changelog for package rviz_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Stop running moc against ros_adapter_display.hpp (`#1965 <https://github.com/ros2/rviz/issues/1965>`_)
+  It doesn't have any Q_OBJECT in it, so running the moc
+  generated against it was a no-op and printed a warning.
+* Remove ROS 1 remnants (`#1964 <https://github.com/ros2/rviz/issues/1964>`_)
+  Remove the leftovers from the ROS 1 to ROS 2 transition:
+  - The rviz1_to_rviz2.py config conversion script, its test, and the
+  test configs that only fed that test.
+  - The send_lots_of_points_node test tool, which nothing uses.
+  - The ROS 1 to ROS 2 plugin migration guide.
+  - The rviz2 dependencies that were only needed by the above.
+  - ROS 1 wording in a TODO and commented-out ROS 1 includes in
+  rviz_common.
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Fix out-of-bounds reads in DepthCloud display (`#1942 <https://github.com/ros2/rviz/issues/1942>`_)
+* Remove commented-out tf2_ros/message_filter.h include (`#1944 <https://github.com/ros2/rviz/issues/1944>`_)
+  This include and its TODO have been commented out since rviz was
+  ported to ROS 2 in 2017. `message_filters` has long been ported, and
+  nothing in this header uses `tf2_ros::MessageFilter`. The `.h` header
+  itself is also being removed in
+  https://github.com/ros2/geometry2/pull/1022.
+* Contributors: Chris Lalancette, Christophe Bedard
+
 17.0.0 (2026-11-24)
 -------------------
 * Remove ROS 1 leftovers (`#1930 <https://github.com/ros2/rviz/issues/1930>`_)
