@@ -331,7 +331,7 @@ protected:
 
   // true inside changedEnableAllLinks() and updateLinkVisibilities().  Prevents
   // calculateJointCheckboxes() from recalculating over and over.
-  bool in_changed_enable_all_links_;
+  bool suppress_joint_checkbox_update_;
 
   std::string name_;
   float alpha_;
