@@ -138,8 +138,6 @@ void XYOrbitViewController::lookAt(const Ogre::Vector3 & point)
 void XYOrbitViewController::moveFocalPoint(
   float distance, int32_t diff_x, int32_t diff_y, int32_t last_x, int32_t last_y)
 {
-  (void) distance;
-
   setCursor(MoveXY);
   int width = camera_->getViewport()->getActualWidth();
   int height = camera_->getViewport()->getActualHeight();
@@ -155,9 +153,8 @@ void XYOrbitViewController::moveFocalPoint(
   if (last_intersect.first && intersect.first) {
     Ogre::Vector3 motion = last_intersect.second - intersect.second;
 
-    // When dragging near the horizon, the motion can get out of control.
-    // This throttles it to an arbitrary limit per mouse event.
-    float motion_distance_limit = 1;  /*meter*/
+    // Bound near-horizon jumps while keeping the limit proportional to the zoom level.
+    const float motion_distance_limit = 0.1f * distance;
     if (motion.length() > motion_distance_limit) {
       motion.normalise();
       motion *= motion_distance_limit;

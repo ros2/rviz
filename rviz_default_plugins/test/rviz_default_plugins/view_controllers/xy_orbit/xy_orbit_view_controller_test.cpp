@@ -308,6 +308,31 @@ TEST_F(
   EXPECT_THAT(motion_magnitude, Le(1.1f));
 }
 
+TEST_F(XYOrbitViewControllerTestFixture, panning_scales_with_camera_distance)
+{
+  setCameraToDefaultYawPitch();
+  auto distance_property = xy_orbit_->childAt(4);
+  auto focal_point = xy_orbit_->childAt(9);
+  auto x_property = focal_point->childAt(0);
+  auto y_property = focal_point->childAt(1);
+
+  dragMouse(30, 30, 10, 10, Qt::MiddleButton);
+  const float near_motion = std::hypot(
+    x_property->getValue().toFloat(), y_property->getValue().toFloat());
+  ASSERT_GT(near_motion, 0.0f);
+
+  x_property->setValue(0.0f);
+  y_property->setValue(0.0f);
+  distance_property->setValue(100.0f);
+  const auto zero = std::chrono::nanoseconds::zero();
+  xy_orbit_->update(zero, zero);
+
+  dragMouse(30, 30, 10, 10, Qt::MiddleButton);
+  const float far_motion = std::hypot(
+    x_property->getValue().toFloat(), y_property->getValue().toFloat());
+  EXPECT_NEAR(far_motion, 10.0f * near_motion, 0.001f);
+}
+
 int main(int argc, char ** argv)
 {
   QApplication app(argc, argv);
