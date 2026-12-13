@@ -238,12 +238,6 @@ computeShapeScaleAndOrientation2D(const Eigen::Matrix2d & covariance, Plane plan
   return std::make_tuple(scale, orientation);
 }
 
-template<typename Derived>
-bool isZeroMatrix(const Eigen::MatrixBase<Derived> & matrix)
-{
-  return (matrix.array() == 0.0).all();
-}
-
 Ogre::Real radianScaleToMetricScaleBounded(Ogre::Real radian_scale, float max_degrees)
 {
   if (radian_scale > 2.0 * deg2rad(max_degrees)) {
@@ -406,11 +400,11 @@ void CovarianceVisual::setCovariance(
 
   // all zeros means no uncertainty was given, so there is nothing to show
   if (pose_2d_) {
-    position_covariance_is_zero_ = isZeroMatrix(covariance.topLeftCorner<2, 2>());
+    position_covariance_is_zero_ = covariance.topLeftCorner<2, 2>().isZero(0.0);
     orientation_covariance_is_zero_ = covariance(5, 5) == 0.0;
   } else {
-    position_covariance_is_zero_ = isZeroMatrix(covariance.topLeftCorner<3, 3>());
-    orientation_covariance_is_zero_ = isZeroMatrix(covariance.bottomRightCorner<3, 3>());
+    position_covariance_is_zero_ = covariance.topLeftCorner<3, 3>().isZero(0.0);
+    orientation_covariance_is_zero_ = covariance.bottomRightCorner<3, 3>().isZero(0.0);
   }
   updatePositionVisibility();
   updateOrientationVisibility();
