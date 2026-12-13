@@ -98,11 +98,11 @@ void RenderPanel::initialize(DisplayContext * context, bool use_main_scene)
     std::string camera_name;
     static int count = 0;
     camera_name = "RenderPanelCamera" + std::to_string(count++);
+    const std::string node_name = camera_name + "Node";
     auto default_camera = scene_manager->createCamera(camera_name);
     default_camera->setNearClipDistance(0.01f);
 
-    auto camera_node =
-      scene_manager->getRootSceneNode()->createChildSceneNode(camera_name + "Node");
+    auto camera_node = scene_manager->getRootSceneNode()->createChildSceneNode(node_name);
     camera_node->attachObject(default_camera);
     camera_node->setPosition(default_camera_pose_);
     camera_node->lookAt(Ogre::Vector3(0, 0, 0), Ogre::Node::TS_WORLD);
@@ -114,7 +114,7 @@ void RenderPanel::initialize(DisplayContext * context, bool use_main_scene)
     // scene, or the camera, may already be gone.
     connect(
       render_window_, &QObject::destroyed,
-      [scene_name = scene_manager->getName(), camera_name]() {
+      [scene_name = scene_manager->getName(), camera_name, node_name]() {
         auto * root = Ogre::Root::getSingletonPtr();
         if (!root || !root->hasSceneManager(scene_name)) {
           return;
@@ -123,8 +123,8 @@ void RenderPanel::initialize(DisplayContext * context, bool use_main_scene)
         if (scene->hasCamera(camera_name)) {
           scene->destroyCamera(camera_name);
         }
-        if (scene->hasSceneNode(camera_name + "Node")) {
-          scene->destroySceneNode(camera_name + "Node");
+        if (scene->hasSceneNode(node_name)) {
+          scene->destroySceneNode(node_name);
         }
       });
   }
