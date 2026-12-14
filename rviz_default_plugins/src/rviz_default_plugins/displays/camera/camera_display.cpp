@@ -105,7 +105,7 @@ bool validateFloats(const sensor_msgs::msg::CameraInfo & msg)
 }
 
 static Ogre::Vector4 calculateScreenCorners(
-  const sensor_msgs::msg::CameraInfo::ConstSharedPtr info,
+  const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info,
   const Ogre::Vector2 & zoom)
 {
   float x_corner_start, y_corner_start, x_corner_end, y_corner_end;
@@ -168,6 +168,15 @@ CameraDisplay::~CameraDisplay()
     unsubscribe();
     context_->visibilityBits()->freeBits(vis_bit_);
     rviz_rendering::RenderWindowOgreAdapter::removeListener(render_panel_->getRenderWindow(), this);
+    // Destroying scene_node_ only detaches its children, so destroy the ones created here.
+    scene_manager_->destroySceneNode(background_scene_node_);
+    scene_manager_->destroySceneNode(overlay_scene_node_);
+  }
+  if (background_material_) {
+    Ogre::MaterialManager::getSingleton().remove(background_material_);
+  }
+  if (overlay_material_) {
+    Ogre::MaterialManager::getSingleton().remove(overlay_material_);
   }
 }
 
@@ -604,7 +613,7 @@ ImageDimensions CameraDisplay::getImageDimensions(
 }
 
 Ogre::Vector2 CameraDisplay::getZoomFromInfo(
-  sensor_msgs::msg::CameraInfo::ConstSharedPtr info, ImageDimensions dimensions) const
+  const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info, ImageDimensions dimensions) const
 {
   Ogre::Vector2 zoom;
   zoom.x = zoom_property_->getFloat();
@@ -634,7 +643,7 @@ Ogre::Vector2 CameraDisplay::getZoomFromInfo(
 /// Add the camera's translation relative to the left camera (from P[3]);
 void CameraDisplay::translatePosition(
   Ogre::Vector3 & position,
-  sensor_msgs::msg::CameraInfo::ConstSharedPtr info,
+  const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info,
   Ogre::Quaternion orientation)
 {
   double fx = info->p[0];
@@ -651,7 +660,7 @@ void CameraDisplay::translatePosition(
 
 /// calculate the projection matrix
 Ogre::Matrix4 CameraDisplay::calculateProjectionMatrix(
-  const sensor_msgs::msg::CameraInfo::ConstSharedPtr info,
+  const sensor_msgs::msg::CameraInfo::ConstSharedPtr & info,
   ImageDimensions dimensions,
   const Ogre::Vector2 & zoom) const
 {

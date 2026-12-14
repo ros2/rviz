@@ -34,6 +34,7 @@
 
 #include <algorithm>
 #include <format>  // NOLINT(build/include_order) cpplint predates C++20 headers
+#include <iostream>
 #include <map>
 #include <memory>
 #include <string>
@@ -60,6 +61,7 @@
 #include "rviz_common/load_resource.hpp"
 #include "rviz_common/logging.hpp"
 #include "rviz_common/ros_integration/ros_node_abstraction.hpp"
+#include "rviz_common/ros_topic_utils.hpp"
 
 namespace rviz_common
 {
@@ -149,8 +151,13 @@ void getPluginGroups(
   std::vector<std::string> * unvisualizable,
   ros_integration::RosNodeAbstractionIface::WeakPtr rviz_ros_node)
 {
+  auto node = rviz_ros_node.lock();
   std::map<std::string, std::vector<std::string>> topic_names_and_types =
-    rviz_ros_node.lock()->get_topic_names_and_types();
+    node->get_topic_names_and_types();
+
+  std::erase_if(
+    topic_names_and_types,
+    [](const auto & map_pair) {return isTopicOrServiceHidden(map_pair.first);});
 
   for (const auto & map_pair : topic_names_and_types) {
     QString topic = QString::fromStdString(map_pair.first);
@@ -167,6 +174,11 @@ void getPluginGroups(
       RVIZ_COMMON_LOG_WARNING(warning);
     }
     QString datatype = QString::fromStdString(map_pair.second[0]);
+
+    // Only offer topics that have a publisher, since the display will subscribe to them
+    if (node->get_raw_node()->count_publishers(map_pair.first) == 0) {
+      continue;
+    }
 
     if (datatype_plugins.contains(datatype)) {
       if (

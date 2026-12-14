@@ -87,6 +87,10 @@ public:
   void
   renderNow();
 
+  /// Resize the render surface.
+  /**
+   * \param width, height - these are expressed in logical Qt pixels
+   */
   void
   resize(size_t width, size_t height);
 
@@ -149,6 +153,10 @@ protected:
   Ogre::SceneNode * ogre_light_node_;
 
   bool animating_;
+
+  /// Size passed to the last Ogre resize, to skip resizes that do not change it.
+  unsigned int last_resize_width_{0};
+  unsigned int last_resize_height_{0};
 
   Ogre::Viewport * ogre_viewport_;
 

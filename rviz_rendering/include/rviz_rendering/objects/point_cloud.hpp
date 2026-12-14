@@ -64,6 +64,18 @@ namespace rviz_rendering
 {
 
 /**
+ * \brief Load a point cloud material, keeping its geometry shader (gp) techniques only if
+ * all of them can be used.
+ *
+ * Ogre picks the technique of each scheme (default, Depth, Pick, Pick1) on its own, but they
+ * all draw the same vertex buffer, laid out for either the gp or the nogp techniques. So the
+ * gp techniques are removed if glsl_version is below 150 (before they are compiled), or if
+ * any of them is not supported.
+ */
+RVIZ_RENDERING_PUBLIC
+void loadPointCloudMaterial(const Ogre::MaterialPtr & material, int glsl_version);
+
+/**
  * \class PointCloud
  * \brief A visual representation of a set of points.
  *
@@ -135,14 +147,36 @@ public:
     std::vector<Point>::iterator end_iterator);
 
   /**
+   * \brief Add points to this point cloud, taking ownership of the vector
+   *
+   * Equivalent to the iterator overload, for callers that have no further use for their points.
+   * The points are stored in a packed form, so the vector's buffer cannot be taken over; it is
+   * freed instead.
+   *
+   * \param points The points to add.  Left empty, with its memory released.
+   */
+  RVIZ_RENDERING_PUBLIC
+  void addPoints(std::vector<Point> && points);
+
+  /**
    * \brief Remove a number of points from this point cloud
    * \param num_points The number of points to pop
    */
   RVIZ_RENDERING_PUBLIC
   void popPoints(uint32_t num_points);
 
+  /// A copy of all points, oldest first. Colours have the 8 bit precision of the hardware buffers.
   RVIZ_RENDERING_PUBLIC
   std::vector<Point> getPoints();
+
+  /// The point at \p index, counted from the oldest point; no bounds checking.
+  /// The colour has the 8 bit precision of the hardware buffers.
+  RVIZ_RENDERING_PUBLIC
+  Point getPoint(uint32_t index) const;
+
+  /// The number of points in the cloud.
+  RVIZ_RENDERING_PUBLIC
+  uint32_t getNumPoints() const {return point_count_;}
 
   /// Set type of rendering primitive to used; supports points, billboards, spheres and boxes.
   RVIZ_RENDERING_PUBLIC
@@ -257,6 +291,10 @@ private:
   RVIZ_RENDERING_PUBLIC
   bool changingGeometrySupportIsNecessary(const Ogre::MaterialPtr materialPtr);
 
+  /// Switch to the shared materials with or without alpha blending.
+  RVIZ_RENDERING_PUBLIC
+  void setMaterials(bool alpha_blending);
+
   RVIZ_RENDERING_PUBLIC
   PointCloudRenderablePtr createRenderable(
     int num_points,
@@ -287,15 +325,34 @@ private:
     std::vector<PointCloud::Point>::iterator point) const;
 
   RVIZ_RENDERING_PUBLIC
+  void addPointToHardwareBuffer(
+    RenderableInternals & internals,
+    std::vector<PointCloud::Point>::iterator point, uint32_t current_point,
+    const float * vertices, uint32_t vertices_per_point);
+
+  [[deprecated("Use the addPointToHardwareBuffer overload taking RenderableInternals &")]]
+  RVIZ_RENDERING_PUBLIC
   RenderableInternals addPointToHardwareBuffer(
     RenderableInternals internals,
     std::vector<PointCloud::Point>::iterator point, uint32_t current_point);
 
+  /// Build the renderables for the given points, which were just appended to #points_.
+  void createRenderablesForPoints(
+    std::vector<Point>::iterator start_iterator,
+    std::vector<Point>::iterator stop_iterator);
+
   Ogre::AxisAlignedBox bounding_box_;       ///< The bounding box of this point cloud
 
   typedef std::vector<Point> V_Point;
+
+  /// A point as kept to rebuild the hardware buffers; the colour is stored like in the buffers.
+  struct StoredPoint
+  {
+    Ogre::Vector3 position;
+    Ogre::RGBA color;
+  };
   ///< The list of points we're displaying. Allocates to a high-water-mark.
-  V_Point points_;
+  std::vector<StoredPoint> points_;
   uint32_t point_count_;                    ///< The number of points currently in #points_
 
   RenderMode render_mode_;

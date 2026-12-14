@@ -114,6 +114,7 @@ struct RVIZ_DEFAULT_PLUGINS_POINTCLOUD_PUBLIC CloudInfo
   std::shared_ptr<rviz_rendering::PointCloud> cloud_;
   PointCloudSelectionHandlerPtr selection_handler_;
 
+  /// Points of message_ while they are being transformed; empty once they are in cloud_.
   std::vector<rviz_rendering::PointCloud::Point> transformed_points_;
 
   Ogre::Quaternion orientation_;
@@ -139,6 +140,8 @@ public:
   typedef std::list<CloudInfoPtr> L_CloudInfo;
 
   explicit PointCloudCommon(rviz_common::Display * display);
+
+  ~PointCloudCommon() override;
 
   void initialize(rviz_common::DisplayContext * context, Ogre::SceneNode * scene_node);
 
@@ -197,8 +200,8 @@ private:
 
   void loadTransformers();
   void loadTransformer(
-    PointCloudTransformerPtr trans,
-    std::string name,
+    const PointCloudTransformerPtr & trans,
+    const std::string & name,
     const std::string & lookup_name);
 
   float getSelectionBoxSize();
@@ -223,7 +226,7 @@ private:
   void removeObsoleteCloudInfos();
 
   bool cloudInfoIsDecayed(
-    CloudInfoPtr cloud_info, float point_decay_time, const rclcpp::Time & now);
+    const CloudInfoPtr & cloud_info, float point_decay_time, const rclcpp::Time & now);
 
   D_CloudInfo cloud_infos_;
 

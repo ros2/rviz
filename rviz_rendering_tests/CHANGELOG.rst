@@ -2,6 +2,23 @@
 Changelog for package rviz_rendering_tests
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.1.0 (2026-12-11)
+-------------------
+* Avoid -Warray-bounds warning in createPaddedTriangle (GCC 15) (`#1938 <https://github.com/ros2/rviz/issues/1938>`_)
+  Allocate the full padded size up front and copy the triangle in, instead
+  of constructing from the triangle and resizing, which GCC 15 flags as an
+  out-of-bounds memset.
+* Contributors: Michael Carroll
+
+17.0.0 (2026-11-24)
+-------------------
+* Support embedded meshes in MESH_RESOURCE markers (`#1900 <https://github.com/ros2/rviz/issues/1900>`_)
+* Fix index buffer overflow for meshes with more than 65535 faces and 16 bit indices (`#1914 <https://github.com/ros2/rviz/issues/1914>`_)
+* Contributors: Akhmad, LucaKro
+
+16.0.4 (2026-10-09)
+-------------------
+
 16.0.3 (2026-09-02)
 -------------------
 * Removed Qt5 dependency (`#1847 <https://github.com/ros2/rviz/issues/1847>`_)
