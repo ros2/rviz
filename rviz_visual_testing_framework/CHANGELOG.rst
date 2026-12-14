@@ -2,6 +2,21 @@
 Changelog for package rviz_visual_testing_framework
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.1.0 (2026-12-11)
+-------------------
+
+17.0.0 (2026-11-24)
+-------------------
+* Remove ROS 1 leftovers (`#1930 <https://github.com/ros2/rviz/issues/1930>`_)
+* Contributors: Alejandro Hernández Cordero
+
+16.0.4 (2026-10-09)
+-------------------
+* Remove old CMake export calls (`#1889 <https://github.com/ros2/rviz/issues/1889>`_)
+* Decouple template-heavy dependencies from VisualTestFixture (`#1857 <https://github.com/ros2/rviz/issues/1857>`_)
+* Granular includes and include what you use (`#1854 <https://github.com/ros2/rviz/issues/1854>`_)
+* Contributors: Alejandro Hernández Cordero, Scott K Logan, Tanish Jain
+
 16.0.3 (2026-09-02)
 -------------------
 * Removed Qt5 dependency (`#1847 <https://github.com/ros2/rviz/issues/1847>`_)

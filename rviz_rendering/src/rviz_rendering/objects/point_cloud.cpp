@@ -34,6 +34,7 @@
 #include <algorithm>
 #include <cassert>
 #include <sstream>
+#include <utility>
 #include <vector>
 
 #include <OgreHardwareBuffer.h>
@@ -54,6 +55,7 @@
 #include "rviz_rendering/custom_parameter_indices.hpp"
 #include "rviz_rendering/logging.hpp"
 #include "rviz_rendering/material_manager.hpp"
+#include "rviz_rendering/render_system.hpp"
 
 // TODO(greimela): Add again after clearing up the module dependencies
 // #include "rviz_rendering/selection/forwards.hpp"
@@ -204,6 +206,39 @@ Ogre::MaterialPtr PointCloud::getMaterialForRenderMode(RenderMode mode)
   }
 }
 
+static bool isGeometryShaderTechnique(const Ogre::Technique * technique)
+{
+  const std::string & name = technique->getName();
+  return name == "gp" || name.rfind("gp_", 0) == 0;
+}
+
+static void removeGeometryShaderTechniques(const Ogre::MaterialPtr & material)
+{
+  for (auto i = material->getTechniques().size(); i-- > 0; ) {
+    if (isGeometryShaderTechnique(material->getTechniques()[i])) {
+      material->removeTechnique(static_cast<uint16_t>(i));
+    }
+  }
+}
+
+void loadPointCloudMaterial(const Ogre::MaterialPtr & material, int glsl_version)
+{
+  if (glsl_version < 150) {
+    removeGeometryShaderTechniques(material);
+  }
+  material->load();
+
+  const auto & techniques = material->getTechniques();
+  const bool all_gp_supported = std::all_of(
+    techniques.begin(), techniques.end(), [](const Ogre::Technique * technique) {
+      return !isGeometryShaderTechnique(technique) || technique->isSupported();
+    });
+  if (!all_gp_supported) {
+    removeGeometryShaderTechniques(material);
+    material->compile();
+  }
+}
+
 PointCloud::PointCloud()
 : point_count_(0),
   common_direction_(Ogre::Vector3::NEGATIVE_UNIT_Z),
@@ -211,31 +246,6 @@ PointCloud::PointCloud()
   color_by_index_(false),
   current_mode_supports_geometry_shader_(false)
 {
-  std::stringstream ss;
-  static int count = 0;
-  ss << "PointCloudMaterial" << count++;
-  point_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudPoint");
-  square_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudSquare");
-  flat_square_material_ = Ogre::MaterialManager::getSingleton().getByName(
-    "rviz/PointCloudFlatSquare");
-  sphere_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudSphere");
-  tile_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudTile");
-  box_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudBox");
-
-  point_material_ = Ogre::MaterialPtr(point_material_)->clone(ss.str() + "Point");
-  square_material_ = Ogre::MaterialPtr(square_material_)->clone(ss.str() + "Square");
-  flat_square_material_ = Ogre::MaterialPtr(flat_square_material_)->clone(ss.str() + "FlatSquare");
-  sphere_material_ = Ogre::MaterialPtr(sphere_material_)->clone(ss.str() + "Sphere");
-  tile_material_ = Ogre::MaterialPtr(tile_material_)->clone(ss.str() + "Tiles");
-  box_material_ = Ogre::MaterialPtr(box_material_)->clone(ss.str() + "Box");
-
-  point_material_->load();
-  square_material_->load();
-  flat_square_material_->load();
-  sphere_material_->load();
-  tile_material_->load();
-  box_material_->load();
-
   setAlpha(1.0f);
   setRenderMode(RM_SPHERES);
   setDimensions(0.01f, 0.01f, 0.01f);
@@ -243,29 +253,9 @@ PointCloud::PointCloud()
   clear();
 }
 
-static void removeMaterial(Ogre::MaterialPtr & material)
-{
-  Ogre::ResourcePtr resource(material);
-  Ogre::MaterialManager::getSingleton().remove(resource);
-}
-
 PointCloud::~PointCloud()
 {
   clear();
-
-  point_material_->unload();
-  square_material_->unload();
-  flat_square_material_->unload();
-  sphere_material_->unload();
-  tile_material_->unload();
-  box_material_->unload();
-
-  removeMaterial(point_material_);
-  removeMaterial(square_material_);
-  removeMaterial(flat_square_material_);
-  removeMaterial(sphere_material_);
-  removeMaterial(tile_material_);
-  removeMaterial(box_material_);
 }
 
 const Ogre::AxisAlignedBox & PointCloud::getBoundingBox() const
@@ -309,9 +299,6 @@ void PointCloud::clear()
   bounding_box_.setNull();
 
   if (getParentSceneNode()) {
-    for (auto const & renderable : renderables_) {
-      getParentSceneNode()->detachObject(renderable.get());
-    }
     getParentSceneNode()->needUpdate();
   }
 
@@ -330,12 +317,12 @@ void PointCloud::regenerateAll()
     return;
   }
 
-  V_Point points;
-  points.swap(points_);
+  V_Point points = getPoints();
+  points_.clear();
 
   clear();
 
-  addPoints(points.begin(), points.end());
+  addPoints(std::move(points));
 }
 
 void PointCloud::setColorByIndex(bool set)
@@ -448,25 +435,49 @@ void setReplace(const Ogre::MaterialPtr & mat)
   }
 }
 
+// The materials of all point clouds only differ in their blending mode; everything else is set
+// per renderable with custom parameters. Sharing them lets Ogre render many clouds in one pass
+// instead of switching materials for every cloud. They are shared by every PointCloud, so never
+// change them for a single cloud, and they live as long as the MaterialManager.
+static Ogre::MaterialPtr getSharedMaterial(const std::string & base_name, bool alpha_blending)
+{
+  const std::string name = base_name + (alpha_blending ? "/AlphaBlended" : "/Opaque");
+  auto & manager = Ogre::MaterialManager::getSingleton();
+  Ogre::MaterialPtr material = manager.getByName(name);
+  if (!material) {
+    material = manager.getByName(base_name)->clone(name);
+    loadPointCloudMaterial(material, RenderSystem::get()->getGlslVersion());
+    if (alpha_blending) {
+      setAlphaBlending(material);
+    } else {
+      setReplace(material);
+    }
+  }
+  return material;
+}
+
+void PointCloud::setMaterials(bool alpha_blending)
+{
+  point_material_ = getSharedMaterial("rviz/PointCloudPoint", alpha_blending);
+  square_material_ = getSharedMaterial("rviz/PointCloudSquare", alpha_blending);
+  flat_square_material_ = getSharedMaterial("rviz/PointCloudFlatSquare", alpha_blending);
+  sphere_material_ = getSharedMaterial("rviz/PointCloudSphere", alpha_blending);
+  tile_material_ = getSharedMaterial("rviz/PointCloudTile", alpha_blending);
+  box_material_ = getSharedMaterial("rviz/PointCloudBox", alpha_blending);
+
+  if (current_material_) {
+    current_material_ = getMaterialForRenderMode(render_mode_);
+    for (auto & renderable : renderables_) {
+      renderable->setMaterial(current_material_);
+    }
+  }
+}
+
 void PointCloud::setAlpha(float alpha, bool per_point_alpha)
 {
   alpha_ = alpha;
 
-  if (alpha < rviz_rendering::unit_alpha_threshold || per_point_alpha) {
-    setAlphaBlending(point_material_);
-    setAlphaBlending(square_material_);
-    setAlphaBlending(flat_square_material_);
-    setAlphaBlending(sphere_material_);
-    setAlphaBlending(tile_material_);
-    setAlphaBlending(box_material_);
-  } else {
-    setReplace(point_material_);
-    setReplace(square_material_);
-    setReplace(flat_square_material_);
-    setReplace(sphere_material_);
-    setReplace(tile_material_);
-    setReplace(box_material_);
-  }
+  setMaterials(alpha < rviz_rendering::unit_alpha_threshold || per_point_alpha);
 
   Ogre::Vector4 alpha4(alpha_, alpha_, alpha_, alpha_);
   for (auto & renderable : renderables_) {
@@ -477,7 +488,7 @@ void PointCloud::setAlpha(float alpha, bool per_point_alpha)
 void PointCloud::setColor(const Ogre::ColourValue & color)
 {
   for (auto & point : points_) {
-    point.setColor(color.r, color.g, color.b, color.a);
+    point.color = color.getAsRGBA();
   }
   regenerateAll();
 }
@@ -490,7 +501,29 @@ void PointCloud::addPoints(
     return;
   }
   auto num_points = static_cast<uint32_t>(std::distance(start_iterator, stop_iterator));
-  points_.insert(points_.cend(), start_iterator, stop_iterator);
+  points_.reserve(points_.size() + num_points);
+  for (auto point = start_iterator; point != stop_iterator; ++point) {
+    points_.push_back({point->position, point->color.getAsRGBA()});
+  }
+  createRenderablesForPoints(start_iterator, stop_iterator);
+}
+
+void PointCloud::addPoints(std::vector<Point> && points)
+{
+  addPoints(points.begin(), points.end());
+  // The points are stored packed, so the buffer cannot be taken over; free it instead, as callers
+  // rely on the move to release their copy.
+  std::vector<Point>().swap(points);
+}
+
+void PointCloud::createRenderablesForPoints(
+  std::vector<Point>::iterator start_iterator,
+  std::vector<Point>::iterator stop_iterator)
+{
+  auto num_points = static_cast<uint32_t>(std::distance(start_iterator, stop_iterator));
+
+  const float * vertices = getVertices();
+  const uint32_t vertices_per_point = getVerticesPerPoint();
 
   RenderableInternals internals = createNewRenderable(num_points);
 
@@ -505,9 +538,10 @@ void PointCloud::addPoints(
       internals = createNewRenderable(static_cast<uint32_t>(stop_iterator - current_point));
     }
     internals.aabb.merge(current_point->position);
-    internals = addPointToHardwareBuffer(
+    addPointToHardwareBuffer(
       internals, current_point,
-      static_cast<uint32_t>(current_point - start_iterator));
+      static_cast<uint32_t>(current_point - start_iterator),
+      vertices, vertices_per_point);
   }
 
   finishRenderable(internals, internals.current_vertex_count);
@@ -588,20 +622,20 @@ uint32_t PointCloud::getColorForPoint(
   return color;
 }
 
-PointCloud::RenderableInternals
+void
 PointCloud::addPointToHardwareBuffer(
-  PointCloud::RenderableInternals internals,
-  std::vector<PointCloud::Point>::iterator point, uint32_t current_point)
+  PointCloud::RenderableInternals & internals,
+  std::vector<PointCloud::Point>::iterator point, uint32_t current_point,
+  const float * vertices, uint32_t vertices_per_point)
 {
   uint32_t color = getColorForPoint(current_point, point);
-  float * vertices = getVertices();
   float * float_buffer = internals.float_buffer;
 
   float x = point->position.x;
   float y = point->position.y;
   float z = point->position.z;
 
-  for (uint32_t j = 0; j < getVerticesPerPoint(); ++j, ++internals.current_vertex_count) {
+  for (uint32_t j = 0; j < vertices_per_point; ++j) {
     *float_buffer++ = x;
     *float_buffer++ = y;
     *float_buffer++ = z;
@@ -626,6 +660,15 @@ PointCloud::addPointToHardwareBuffer(
 #endif
 
   internals.float_buffer = float_buffer;
+  internals.current_vertex_count += vertices_per_point;
+}
+
+PointCloud::RenderableInternals
+PointCloud::addPointToHardwareBuffer(
+  PointCloud::RenderableInternals internals,
+  std::vector<PointCloud::Point>::iterator point, uint32_t current_point)
+{
+  addPointToHardwareBuffer(internals, point, current_point, getVertices(), getVerticesPerPoint());
   return internals;
 }
 
@@ -651,7 +694,19 @@ void PointCloud::popPoints(uint32_t num_points)
 
 std::vector<PointCloud::Point> PointCloud::getPoints()
 {
-  return points_;
+  V_Point points(points_.size());
+  for (size_t i = 0; i < points_.size(); ++i) {
+    points[i] = getPoint(static_cast<uint32_t>(i));
+  }
+  return points;
+}
+
+PointCloud::Point PointCloud::getPoint(uint32_t index) const
+{
+  Point point;
+  point.position = points_[index].position;
+  point.color.setAsRGBA(points_[index].color);
+  return point;
 }
 
 size_t PointCloud::removePointsFromRenderables(
@@ -682,8 +737,7 @@ void PointCloud::resetBoundingBoxForCurrentPoints()
 {
   bounding_box_.setNull();
   for (uint32_t i = 0; i < point_count_; ++i) {
-    Point & p = points_[i];
-    bounding_box_.merge(p.position);
+    bounding_box_.merge(points_[i].position);
   }
 }
 
@@ -733,9 +787,8 @@ PointCloudRenderablePtr PointCloud::createRenderable(
   rend->setCustomParameter(RVIZ_RENDERING_PICK_COLOR_PARAMETER, pick_col);
   rend->setCustomParameter(RVIZ_RENDERING_NORMAL_PARAMETER, Ogre::Vector4(common_direction_));
   rend->setCustomParameter(RVIZ_RENDERING_UP_PARAMETER, Ogre::Vector4(common_up_vector_));
-  if (getParentSceneNode()) {
-    getParentSceneNode()->attachObject(rend.get());
-  }
+  // Not attached to the scene node: _updateRenderQueue() queues the renderables, attaching them
+  // as well would draw them twice.
   renderables_.push_back(rend);
 
   return rend;
