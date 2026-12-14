@@ -644,6 +644,19 @@ if(BUILD_TESTING)
     )
   endif()
 
+  ament_add_gmock(laser_scan_display_test
+    test/rviz_default_plugins/displays/laser_scan/laser_scan_display_test.cpp
+    ${TEST_FIXTURE_OBJECTS}
+    ${SKIP_DISPLAY_TESTS})
+  if(TARGET laser_scan_display_test)
+    target_include_directories(laser_scan_display_test PRIVATE test)
+    target_link_libraries(laser_scan_display_test
+      ${TEST_FIXTURE_WITH_MOCK_LIBRARIES}
+      sensor_msgs::sensor_msgs
+      rviz_default_plugins
+    )
+  endif()
+
   add_library(marker_messages STATIC test/rviz_default_plugins/displays/marker/marker_messages.cpp)
   target_link_libraries(marker_messages PRIVATE
     geometry_msgs::geometry_msgs
