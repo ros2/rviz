@@ -75,7 +75,7 @@ Robot::Robot(
   context_(context),
   doing_set_checkbox_(false),
   robot_loaded_(false),
-  in_changed_enable_all_links_(false),
+  suppress_joint_checkbox_update_(false),
   name_(name)
 {
   root_visual_node_ = root_node->createChildSceneNode();
@@ -305,10 +305,15 @@ void Robot::setInertiaVisible(bool visible)
 
 void Robot::updateLinkVisibilities()
 {
+  // Each link would recompute the joint checkboxes over the whole tree; do it once instead.
+  const bool was_suppressing = suppress_joint_checkbox_update_;
+  suppress_joint_checkbox_update_ = true;
   for (auto & link_map_entry : links_) {
     RobotLink * link = link_map_entry.second;
     link->updateVisibility();
   }
+  suppress_joint_checkbox_update_ = was_suppressing;
+  calculateJointCheckboxes();
 }
 
 bool Robot::isVisible()
@@ -387,7 +392,7 @@ void Robot::setLinkTreeStyle(LinkTreeStyle style)
 
 void Robot::calculateJointCheckboxes()
 {
-  if (in_changed_enable_all_links_ || !robot_loaded_) {
+  if (suppress_joint_checkbox_update_ || !robot_loaded_) {
     return;
   }
 
@@ -566,7 +571,7 @@ void Robot::changedEnableAllLinks()
 
   bool enable = enable_all_links_->getBool();
 
-  in_changed_enable_all_links_ = true;
+  suppress_joint_checkbox_update_ = true;
 
   for (auto & link : links_) {
     if (link.second->hasGeometry()) {
@@ -580,7 +585,7 @@ void Robot::changedEnableAllLinks()
     }
   }
 
-  in_changed_enable_all_links_ = false;
+  suppress_joint_checkbox_update_ = false;
 }
 
 void Robot::setEnableAllLinksCheckbox(QVariant val)
