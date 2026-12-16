@@ -147,6 +147,19 @@ protected:
    * \return A new instance of the class identified by class_id, or
    *   nullptr if there was an error.
    */
+  // makeRaw() hands out a raw pointer whose ownership goes to the caller, usually to the Qt
+  // object tree, so there is nowhere to keep the deleter of a pluginlib managed instance.
+  // Until the factories can return managed instances, keep using the deprecated
+  // createUnmanagedInstance(), which keeps the plugin libraries loaded.
+  // The warning is disabled around the whole function because MSVC ignores a change of the
+  // state of C4996 made inside of a function body.
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wdeprecated-declarations"
+#elif defined(_MSC_VER)
+#pragma warning(push)
+#pragma warning(disable : 4996)
+#endif
   Type * makeRaw(const QString & class_id, QString * error_return = nullptr) override
   {
     typename QHash<QString, BuiltInClassRecord>::const_iterator iter = built_ins_.find(class_id);
@@ -169,6 +182,11 @@ protected:
       return nullptr;
     }
   }
+#if defined(__GNUC__) || defined(__clang__)
+#pragma GCC diagnostic pop
+#elif defined(_MSC_VER)
+#pragma warning(pop)
+#endif
 
   virtual QIcon getIcon(const PluginInfo & info) const
   {
