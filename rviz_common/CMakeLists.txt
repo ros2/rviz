@@ -137,7 +137,6 @@ set(rviz_common_headers_to_moc
   include/rviz_common/visualization_frame.hpp
   src/rviz_common/widget_geometry_change_detector.hpp
   include/rviz_common/ros_topic_display.hpp
-  include/rviz_common/ros_adapter_display.hpp
 )
 
 foreach(header "${rviz_common_headers_to_moc}")
@@ -382,6 +381,23 @@ if(BUILD_TESTING)
 
   set(TEST_SUPPORT_OBJECTS $<TARGET_OBJECTS:test_support_objects>)
 
+  find_package(Qt6 REQUIRED COMPONENTS Test)
+  ament_add_gmock_executable(viewport_mouse_event_test test/viewport_mouse_event_test.cpp test/ogre_testing_environment.cpp)
+  if(TARGET viewport_mouse_event_test)
+    target_link_libraries(viewport_mouse_event_test rviz_common Qt6::Widgets Qt6::Test)
+    foreach(scale 1 1.25 1.5 2)
+      set(test_name viewport_mouse_event_test_${scale})
+      set(result_file "${AMENT_TEST_RESULTS_DIR}/${PROJECT_NAME}/${test_name}.gtest.xml")
+      ament_add_test(${test_name}
+        COMMAND "$<TARGET_FILE:viewport_mouse_event_test>" "--gtest_output=xml:${result_file}"
+        ENV "QT_SCALE_FACTOR=${scale}"
+        RESULT_FILE "${result_file}"
+        ${SKIP_DISPLAY_TESTS}
+      )
+      set_tests_properties(${test_name} PROPERTIES LABELS "gmock")
+    endforeach()
+  endif()
+
   ament_add_gmock(render_panel_test
     test/render_panel_test.cpp
     ${TEST_SUPPORT_OBJECTS}
@@ -421,6 +437,15 @@ if(BUILD_TESTING)
       rviz_ogre_vendor::OgreOverlay
       Qt6::Widgets
       yaml-cpp::yaml-cpp
+    )
+  endif()
+
+  ament_add_gmock(depth_cloud_mld_test
+    test/depth_cloud_mld_test.cpp
+  )
+  if(TARGET depth_cloud_mld_test)
+    target_link_libraries(depth_cloud_mld_test
+      rviz_common
     )
   endif()
 
