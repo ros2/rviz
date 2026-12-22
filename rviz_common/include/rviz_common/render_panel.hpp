@@ -75,6 +75,8 @@ public:
   /// Initialize the render panel.
   /**
     * This sets up the Camera for this widget.
+    * When use_main_scene is true, the manager's scene must outlive the panel.
+    * The panel owns the default camera and camera node it creates in that scene.
     */
   void initialize(DisplayContext * manager, bool use_main_scene = false);
   // void initialize(Ogre::SceneManager * scene_manager, DisplayContext * manager);
@@ -151,9 +153,9 @@ protected:
 
   /* End QWidget overrides. */
 
-  /// X position of the last mouse event.
+  /// X position of the last mouse or wheel event in device pixels.
   int mouse_x_;
-  /// Y position of the last mouse event.
+  /// Y position of the last mouse or wheel event in device pixels.
   int mouse_y_;
 
   DisplayContext * context_;

@@ -161,6 +161,11 @@ TFDisplay::TFDisplay()
     QVariant(),
     "A tree-view of the frames, showing the parent/child relationships.",
     this);
+
+  // Both categories mirror the current TF tree. "Tree" is never read back and "Frames" is
+  // written by save() with only the relevant entries, so the config does not change with TF.
+  frames_category_->setShouldBeSaved(false);
+  tree_category_->setShouldBeSaved(false);
 }
 
 TFDisplay::~TFDisplay()
@@ -199,6 +204,26 @@ void TFDisplay::load(const rviz_common::Config & config)
       bool enabled = child.mapGetChild("Value").getValue().toBool();
 
       frame_config_enabled_state_[key.toStdString()] = enabled;
+    }
+  }
+}
+
+void TFDisplay::save(rviz_common::Config config) const
+{
+  rviz_common::Display::save(config);
+
+  // Frames are enabled by default when they appear, so only the disabled ones need to be stored.
+  // Disabled frames from the loaded config that are not present right now are kept.
+  M_EnabledState enabled_state = frame_config_enabled_state_;
+  for (const auto & frame : frames_) {
+    enabled_state[frame.first] = frame.second->enabled_property_->getBool();
+  }
+
+  rviz_common::Config frames_config = config.mapMakeChild("Frames");
+  frames_config.mapSetValue("All Enabled", all_enabled_property_->getValue());
+  for (const auto & entry : enabled_state) {
+    if (!entry.second) {
+      frames_config.mapMakeChild(QString::fromStdString(entry.first)).mapSetValue("Value", false);
     }
   }
 }
