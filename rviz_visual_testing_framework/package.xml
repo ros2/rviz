@@ -28,6 +28,7 @@
 
   <build_depend>qt6-base-dev</build_depend>
 
+  <depend>ament_index_cpp</depend>
   <depend>geometry_msgs</depend>
   <depend>rclcpp</depend>
   <depend>rcutils</depend>

@@ -39,8 +39,10 @@
   <exec_depend>libqt6svg6</exec_depend>
   <exec_depend>libqt6-widgets</exec_depend>
 
+  <depend>ament_index_cpp</depend>
   <depend>geometry_msgs</depend>
   <depend>pluginlib</depend>
+  <depend>rcl</depend>
   <depend>rclcpp</depend>
   <depend>resource_retriever</depend>
   <depend>rviz_ogre_vendor</depend>
@@ -58,6 +60,7 @@
   <test_depend>ament_cmake_gmock</test_depend>
   <test_depend>ament_cmake_gtest</test_depend>
   <test_depend>ament_lint_auto</test_depend>
+  <test_depend>rmw</test_depend>
 
   <export>
     <build_type>ament_cmake</build_type>
