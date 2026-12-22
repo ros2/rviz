@@ -236,6 +236,14 @@ void loadPointCloudMaterial(const Ogre::MaterialPtr & material)
   }
 }
 
+void loadPointCloudMaterial(const Ogre::MaterialPtr & material, int glsl_version)
+{
+  if (glsl_version < 150) {
+    removeGeometryShaderTechniques(material);
+  }
+  loadPointCloudMaterial(material);
+}
+
 PointCloud::PointCloud()
 : point_count_(0),
   common_direction_(Ogre::Vector3::NEGATIVE_UNIT_Z),

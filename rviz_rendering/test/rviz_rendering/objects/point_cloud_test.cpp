@@ -521,19 +521,6 @@ TEST_F(PointCloudTestFixture, gp_program_parameters_match_the_shader_layout) {
   }
 }
 
-TEST_F(PointCloudTestFixture, loadPointCloudMaterial_removes_gp_techniques_below_glsl_150) {
-  for (const auto & material_name : kGeometryShaderMaterials) {
-    SCOPED_TRACE(material_name);
-    auto material = cloneMaterial(material_name);
-
-    rviz_rendering::loadPointCloudMaterial(material);
-
-    EXPECT_FALSE(hasGeometryShaderTechnique(material));
-    ASSERT_TRUE(material->getBestTechnique());
-    EXPECT_EQ(material->getBestTechnique()->getName(), "nogp");
-  }
-}
-
 TEST_F(
   PointCloudTestFixture,
   loadPointCloudMaterial_removes_all_gp_techniques_if_one_is_not_supported) {
