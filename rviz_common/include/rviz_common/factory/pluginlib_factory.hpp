@@ -134,19 +134,6 @@ public:
   }
 
 protected:
-  /// Instantiate and return a instance of a subclass of Type using our pluginlib::ClassLoader.
-  /**
-   * If makeRaw() returns nullptr and error_return is not nullptr,
-   * *error_return will be set.
-   * On success, *error_return will not be changed.
-   *
-   * \param class_id A string identifying the class uniquely among classes of
-   *   its parent class, e.g. rviz::GridDisplay might be 'rviz/Grid'.
-   * \param error_return If non-nullptr and there is an error, *error_return is
-   *   set to a description of the problem.
-   * \return A new instance of the class identified by class_id, or
-   *   nullptr if there was an error.
-   */
   // makeRaw() hands out a raw pointer whose ownership goes to the caller, usually to the Qt
   // object tree, so there is nowhere to keep the deleter of a pluginlib managed instance.
   // Until the factories can return managed instances, keep using the deprecated
@@ -160,6 +147,19 @@ protected:
 #pragma warning(push)
 #pragma warning(disable : 4996)
 #endif
+  /// Instantiate and return a instance of a subclass of Type using our pluginlib::ClassLoader.
+  /**
+   * If makeRaw() returns nullptr and error_return is not nullptr,
+   * *error_return will be set.
+   * On success, *error_return will not be changed.
+   *
+   * \param class_id A string identifying the class uniquely among classes of
+   *   its parent class, e.g. rviz::GridDisplay might be 'rviz/Grid'.
+   * \param error_return If non-nullptr and there is an error, *error_return is
+   *   set to a description of the problem.
+   * \return A new instance of the class identified by class_id, or
+   *   nullptr if there was an error.
+   */
   Type * makeRaw(const QString & class_id, QString * error_return = nullptr) override
   {
     typename QHash<QString, BuiltInClassRecord>::const_iterator iter = built_ins_.find(class_id);
