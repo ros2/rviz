@@ -151,8 +151,9 @@ void getPluginGroups(
   std::vector<std::string> * unvisualizable,
   ros_integration::RosNodeAbstractionIface::WeakPtr rviz_ros_node)
 {
+  auto node = rviz_ros_node.lock();
   std::map<std::string, std::vector<std::string>> topic_names_and_types =
-    rviz_ros_node.lock()->get_topic_names_and_types();
+    node->get_topic_names_and_types();
 
   std::erase_if(
     topic_names_and_types,
@@ -173,6 +174,11 @@ void getPluginGroups(
       RVIZ_COMMON_LOG_WARNING(warning);
     }
     QString datatype = QString::fromStdString(map_pair.second[0]);
+
+    // Only offer topics that have a publisher, since the display will subscribe to them
+    if (node->get_raw_node()->count_publishers(map_pair.first) == 0) {
+      continue;
+    }
 
     if (datatype_plugins.contains(datatype)) {
       if (
