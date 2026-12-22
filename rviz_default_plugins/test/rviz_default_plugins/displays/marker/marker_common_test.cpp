@@ -80,6 +80,7 @@ public:
   static void TearDownTestCase()
   {
     DisplayTestFixture::TearDownTestCase();
+    ros_client_abstraction_.reset();
     rclcpp::shutdown();
   }
 

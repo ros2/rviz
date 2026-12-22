@@ -77,6 +77,7 @@ public:
   static void TearDownTestCase()
   {
     transformation_manager_.reset();
+    ros_client_abstraction_.reset();
     rclcpp::shutdown();
     DisplayTestFixture::TearDownTestCase();
   }
