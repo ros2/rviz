@@ -2,6 +2,51 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Add Navigate At Cursor option to the Orbit view controller (`#1973 <https://github.com/ros2/rviz/issues/1973>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Scale XYOrbit pan limit with camera distance (`#1963 <https://github.com/ros2/rviz/issues/1963>`_)
+  The pan step was limited to 1 m per mouse event. When the camera is
+  zoomed out, this limit made panning feel stuck. Make the limit
+  proportional to the camera distance.
+  Fixes `#1728 <https://github.com/ros2/rviz/issues/1728>`_
+  Co-authored-by: suryakanth <suryakanth@anscer.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* rviz_default_plugins: release the test fixtures' ROS node before rclcpp::shutdown (`#1972 <https://github.com/ros2/rviz/issues/1972>`_)
+  The display test fixtures keep their RosClientAbstraction (and its node) in a static
+  unique_ptr that TearDownTestCase never resets, so the node is destroyed by an exit
+  handler. With rmw_zenoh_cpp that aborts in z_undeclare_queryable: Zenoh cannot be
+  called once the process is exiting. Reset it in TearDownTestCase.
+* Add level of detail for large point clouds (`#1906 <https://github.com/ros2/rviz/issues/1906>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Walk the joint checkboxes once per Robot visibility update (`#1880 <https://github.com/ros2/rviz/issues/1880>`_)
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Add regression test for LaserScan tolerance after resubscribing (`#1971 <https://github.com/ros2/rviz/issues/1971>`_)
+  Follow-up to `#1700 <https://github.com/ros2/rviz/issues/1700>`_.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Fix LaserScan reset not invalidating the time_tolerance\_ (`#1700 <https://github.com/ros2/rviz/issues/1700>`_)
+* Fix RobotLink Ogre resource leak (`#1879 <https://github.com/ros2/rviz/issues/1879>`_)
+* Fix render surface size on scaled displays (`#1870 <https://github.com/ros2/rviz/issues/1870>`_)
+  Co-authored-by: John Cameron Furey <jcameronfurey@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Do not store the TF tree in the rviz config (`#1967 <https://github.com/ros2/rviz/issues/1967>`_)
+* Release Image and Camera resources when displays are removed (`#1885 <https://github.com/ros2/rviz/issues/1885>`_)
+  * Remove materials and nodes when Image and Camera displays are destroyed
+  Generated-by: OpenAI Codex (GPT-6), Claude Opus 5.5
+  * Release cameras when render panels are destroyed
+  Generated-by: OpenAI Codex (GPT-6), Claude Opus 5.5
+  * Name the render panel camera node once
+  Build the node name next to the camera name and use that one variable
+  for both creation and cleanup, so the two cannot drift apart.
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  ---------
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Contributors: Alejandro Hernández Cordero, Giorgio Medico, Hugal31, John Cameron Furey, Michael Carroll, Suryakanth S, Tim Clephas, Yurii Fito, taeraemon
+
 17.1.0 (2026-12-11)
 -------------------
 * Store point cloud colours packed like the hardware buffers (`#1905 <https://github.com/ros2/rviz/issues/1905>`_)
