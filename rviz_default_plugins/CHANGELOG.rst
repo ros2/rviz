@@ -2,8 +2,8 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.2.0 (2026-12-23)
+-------------------
 * Add Navigate At Cursor option to the Orbit view controller (`#1973 <https://github.com/ros2/rviz/issues/1973>`_)
   Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
 * Scale XYOrbit pan limit with camera distance (`#1963 <https://github.com/ros2/rviz/issues/1963>`_)

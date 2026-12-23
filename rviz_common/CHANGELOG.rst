@@ -2,8 +2,8 @@
 Changelog for package rviz_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.2.0 (2026-12-23)
+-------------------
 * Fix render surface size on scaled displays (`#1870 <https://github.com/ros2/rviz/issues/1870>`_)
   Co-authored-by: John Cameron Furey <jcameronfurey@gmail.com>
   Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>

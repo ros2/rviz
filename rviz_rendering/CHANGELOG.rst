@@ -2,8 +2,8 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+17.2.0 (2026-12-23)
+-------------------
 * Add level of detail for large point clouds (`#1906 <https://github.com/ros2/rviz/issues/1906>`_)
   Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
   Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
