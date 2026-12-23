@@ -31,6 +31,7 @@
 
 #include "rviz_default_plugins/view_controllers/xy_orbit/xy_orbit_view_controller.hpp"
 
+#include <algorithm>
 #include <cstdint>
 #include <utility>
 
@@ -138,8 +139,6 @@ void XYOrbitViewController::lookAt(const Ogre::Vector3 & point)
 void XYOrbitViewController::moveFocalPoint(
   float distance, int32_t diff_x, int32_t diff_y, int32_t last_x, int32_t last_y)
 {
-  (void) distance;
-
   setCursor(MoveXY);
   int width = camera_->getViewport()->getActualWidth();
   int height = camera_->getViewport()->getActualHeight();
@@ -156,8 +155,8 @@ void XYOrbitViewController::moveFocalPoint(
     Ogre::Vector3 motion = last_intersect.second - intersect.second;
 
     // When dragging near the horizon, the motion can get out of control.
-    // This throttles it to an arbitrary limit per mouse event.
-    float motion_distance_limit = 1;  /*meter*/
+    // This throttles it per mouse event: at least 1 meter, growing with the camera distance.
+    const float motion_distance_limit = std::max(1.0f, 0.1f * distance);
     if (motion.length() > motion_distance_limit) {
       motion.normalise();
       motion *= motion_distance_limit;
