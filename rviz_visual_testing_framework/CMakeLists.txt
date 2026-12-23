@@ -88,7 +88,10 @@ target_link_libraries(rviz_visual_testing_framework
   ${visual_tests_target_libaries})
 
 # export information to downstream packages
-ament_export_dependencies(Qt5)
+ament_export_dependencies(
+  Qt5Widgets
+  Qt5Test
+)
 ament_export_dependencies(rviz_common)
 
 # Export old-style CMake variables
