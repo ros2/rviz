@@ -2,6 +2,23 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+Forthcoming
+-----------
+* Fix MeshShape::clear() crash on an already-removed mesh (`#1966 <https://github.com/ros2/rviz/issues/1966>`_) (`#1968 <https://github.com/ros2/rviz/issues/1968>`_)
+  VisualizationFrame::reset() calls Ogre::MeshManager::removeAll() before
+  resetting the displays. A MeshShape that outlives that (e.g. MoveIt's
+  attached-body shapes) then calls MeshManager::remove() by name on a mesh
+  the manager no longer knows, which throws. Because clear() runs from
+  ~MeshShape(), the exception terminates rviz:
+  RuntimeAssertionException: attempting to remove unknown resource:
+  ConvertedMeshShape@N in group General
+  Only remove the mesh if it is still the one registered under its name
+  and group.
+  (cherry picked from commit ab493d0fe11749958cd968293a121a2a50d5d551)
+  Co-authored-by: Eric Su <eric.su@shinfangglobal.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Contributors: mergify[bot]
+
 15.3.2 (2026-12-09)
 -------------------
 * Support capsule geometry in robot links (`#1735 <https://github.com/ros2/rviz/issues/1735>`_) (`#1962 <https://github.com/ros2/rviz/issues/1962>`_)
