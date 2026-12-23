@@ -2,8 +2,8 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
-Forthcoming
------------
+15.3.3 (2026-12-23)
+-------------------
 * Precompile common headers in rviz_common and rviz_default_plugins (backport `#1907 <https://github.com/ros2/rviz/issues/1907>`_, `#1908 <https://github.com/ros2/rviz/issues/1908>`_, `#1911 <https://github.com/ros2/rviz/issues/1911>`_) (`#1975 <https://github.com/ros2/rviz/issues/1975>`_)
 * Contributors: Michael Carroll
 
