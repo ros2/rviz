@@ -91,6 +91,7 @@ target_link_libraries(rviz_visual_testing_framework PUBLIC
 ament_export_dependencies(
   ament_cmake_ros_core
   geometry_msgs
+  GTest
   Qt6Test
   Qt6Widgets
   rclcpp
