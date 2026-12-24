@@ -653,19 +653,6 @@ TEST_F(PointCloudTestFixture, gp_program_parameters_match_the_shader_layout) {
   }
 }
 
-TEST_F(PointCloudTestFixture, loadPointCloudMaterial_removes_gp_techniques_below_glsl_150) {
-  for (const auto & material_name : kGeometryShaderMaterials) {
-    SCOPED_TRACE(material_name);
-    auto material = cloneMaterial(material_name);
-
-    rviz_rendering::loadPointCloudMaterial(material, 140);
-
-    EXPECT_FALSE(hasGeometryShaderTechnique(material));
-    ASSERT_TRUE(material->getBestTechnique());
-    EXPECT_EQ(material->getBestTechnique()->getName(), "nogp");
-  }
-}
-
 TEST_F(
   PointCloudTestFixture,
   loadPointCloudMaterial_removes_all_gp_techniques_if_one_is_not_supported) {
@@ -675,7 +662,7 @@ TEST_F(
   auto material = cloneMaterial("rviz/PointCloudSphere");
   material->getTechnique("gp_depth")->getPass(0)->setFragmentProgram("rviz/test/broken.frag");
 
-  rviz_rendering::loadPointCloudMaterial(material, 460);
+  rviz_rendering::loadPointCloudMaterial(material);
 
   EXPECT_FALSE(hasGeometryShaderTechnique(material));
   ASSERT_TRUE(material->getBestTechnique());
@@ -690,7 +677,7 @@ TEST_F(PointCloudTestFixture, loadPointCloudMaterial_keeps_gp_techniques_the_dri
     SCOPED_TRACE(material_name);
     auto material = cloneMaterial(material_name);
 
-    rviz_rendering::loadPointCloudMaterial(material, 150);
+    rviz_rendering::loadPointCloudMaterial(material);
 
     for (const auto * technique : material->getTechniques()) {
       EXPECT_TRUE(technique->isSupported()) << technique->getName();

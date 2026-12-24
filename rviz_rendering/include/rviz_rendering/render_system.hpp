@@ -97,19 +97,23 @@ public:
   prepareOverlays(Ogre::SceneManager * scene_manager);
 
   /// return OpenGl Version as integer, e.g. 320 for OpenGl 3.20
+  [[deprecated("The OpenGL version is no longer used by RViz")]]
   int
   getGlVersion();
 
   /// return GLSL Version as integer, e.g. 150 for GLSL 1.50
+  [[deprecated("The GLSL version is no longer used by RViz")]]
   int
   getGlslVersion();
 
   /// Disables the use of Anti Aliasing
+  [[deprecated("This function will be removed")]]
   static
   void
   disableAntiAliasing();
 
   /// Force to use the provided OpenGL version on startup
+  [[deprecated("The OpenGL version is no longer used by RViz")]]
   static
   void
   forceGlVersion(int version);
