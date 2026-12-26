@@ -95,6 +95,18 @@ TEST_F(XYOrbitViewControllerTestFixture, hidden_navigate_at_cursor_stays_off_eve
   EXPECT_THAT(xy_orbit_->childAt(4)->getValue().toFloat(), FloatNear(9, 0.001f));
 }
 
+TEST_F(XYOrbitViewControllerTestFixture, hidden_free_orbit_stays_off_even_if_enabled)
+{
+  setCameraToDefaultYawPitch();
+  auto free_orbit = xy_orbit_->subProp("Free Orbit");
+  EXPECT_TRUE(free_orbit->getHidden());
+  free_orbit->setValue(true);  // as a hand edited config file could do
+
+  dragMouse(10, 310, 10, 10, Qt::LeftButton);
+
+  EXPECT_THAT(xy_orbit_->childAt(8)->getValue().toFloat(), FloatNear(1.5698f, 0.001f));
+}
+
 TEST_F(XYOrbitViewControllerTestFixture, moving_the_mouse_to_the_left_rotates_left)
 {
   setCameraToDefaultYawPitch();
