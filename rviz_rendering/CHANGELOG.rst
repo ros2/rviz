@@ -2,6 +2,21 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.2.0 (2026-12-23)
+-------------------
+* Add level of detail for large point clouds (`#1906 <https://github.com/ros2/rviz/issues/1906>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Hide covariance shapes for zero covariance (`#1899 <https://github.com/ros2/rviz/issues/1899>`_)
+  * Hide covariance shapes for zero covariance
+  * Use Eigen isZero instead of custom helper
+  ---------
+* Fix render surface size on scaled displays (`#1870 <https://github.com/ros2/rviz/issues/1870>`_)
+  Co-authored-by: John Cameron Furey <jcameronfurey@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Use Qt macro (`#1337 <https://github.com/ros2/rviz/issues/1337>`_)
+* Contributors: Akhmad, Masayoshi Dohi, Yurii Fito, taeraemon
+
 17.1.0 (2026-12-11)
 -------------------
 * Fix MeshShape::clear() crash on an already-removed mesh (`#1966 <https://github.com/ros2/rviz/issues/1966>`_)

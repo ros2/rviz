@@ -2,6 +2,28 @@
 Changelog for package rviz_common
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.2.0 (2026-12-23)
+-------------------
+* Fix render surface size on scaled displays (`#1870 <https://github.com/ros2/rviz/issues/1870>`_)
+  Co-authored-by: John Cameron Furey <jcameronfurey@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Use Qt macro (`#1337 <https://github.com/ros2/rviz/issues/1337>`_)
+* Release Image and Camera resources when displays are removed (`#1885 <https://github.com/ros2/rviz/issues/1885>`_)
+  * Remove materials and nodes when Image and Camera displays are destroyed
+  Generated-by: OpenAI Codex (GPT-6), Claude Opus 5.5
+  * Release cameras when render panels are destroyed
+  Generated-by: OpenAI Codex (GPT-6), Claude Opus 5.5
+  * Name the render panel camera node once
+  Build the node name next to the camera name and use that one variable
+  for both creation and cleanup, so the two cannot drift apart.
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  ---------
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Only add to display dialog if publisher > 0 (`#1701 <https://github.com/ros2/rviz/issues/1701>`_)
+  Skip topics without publishers in the Add Display dialog's topic list, using
+  get_raw_node()->count_publishers() so RosNodeAbstractionIface is unchanged.
+* Contributors: John Cameron Furey, Masayoshi Dohi, Maurice Alexander Purnawan, Yurii Fito
+
 17.1.0 (2026-12-11)
 -------------------
 * Stop running moc against ros_adapter_display.hpp (`#1965 <https://github.com/ros2/rviz/issues/1965>`_)

@@ -83,6 +83,18 @@ public:
   std::shared_ptr<rviz_default_plugins::view_controllers::XYOrbitViewController> xy_orbit_;
 };
 
+TEST_F(XYOrbitViewControllerTestFixture, hidden_navigate_at_cursor_stays_off_even_if_enabled)
+{
+  auto navigate = xy_orbit_->subProp("Navigate At Cursor");
+  EXPECT_TRUE(navigate->getHidden());
+  navigate->setValue(true);  // as a hand edited config file could do
+
+  auto event = generateMouseWheelEvent(100);
+  xy_orbit_->handleMouseEvent(event);
+
+  EXPECT_THAT(xy_orbit_->childAt(4)->getValue().toFloat(), FloatNear(9, 0.001f));
+}
+
 TEST_F(XYOrbitViewControllerTestFixture, hidden_free_orbit_stays_off_even_if_enabled)
 {
   setCameraToDefaultYawPitch();
@@ -318,6 +330,50 @@ TEST_F(
 
   float motion_magnitude = std::sqrt(new_x * new_x + new_y * new_y);
   EXPECT_THAT(motion_magnitude, Le(1.1f));
+}
+
+TEST_F(XYOrbitViewControllerTestFixture, panning_scales_with_camera_distance)
+{
+  setCameraToDefaultYawPitch();
+  auto distance_property = xy_orbit_->childAt(4);
+  auto focal_point = xy_orbit_->childAt(9);
+  auto x_property = focal_point->childAt(0);
+  auto y_property = focal_point->childAt(1);
+
+  dragMouse(30, 30, 10, 10, Qt::MiddleButton);
+  const float near_motion = std::hypot(
+    x_property->getValue().toFloat(), y_property->getValue().toFloat());
+  ASSERT_GT(near_motion, 0.0f);
+
+  x_property->setValue(0.0f);
+  y_property->setValue(0.0f);
+  distance_property->setValue(100.0f);
+  const auto zero = std::chrono::nanoseconds::zero();
+  xy_orbit_->update(zero, zero);
+
+  dragMouse(30, 30, 10, 10, Qt::MiddleButton);
+  const float far_motion = std::hypot(
+    x_property->getValue().toFloat(), y_property->getValue().toFloat());
+  EXPECT_NEAR(far_motion, 10.0f * near_motion, 0.001f);
+}
+
+TEST_F(XYOrbitViewControllerTestFixture, panning_when_zoomed_in_is_limited_to_at_least_one_meter)
+{
+  setCameraToDefaultYawPitch();
+  auto distance_property = xy_orbit_->childAt(4);
+  auto focal_point = xy_orbit_->childAt(9);
+  auto x_property = focal_point->childAt(0);
+  auto y_property = focal_point->childAt(1);
+
+  distance_property->setValue(1.0f);
+  const auto zero = std::chrono::nanoseconds::zero();
+  xy_orbit_->update(zero, zero);
+
+  dragMouse(300, 300, 10, 10, Qt::MiddleButton);
+  const float motion = std::hypot(
+    x_property->getValue().toFloat(), y_property->getValue().toFloat());
+  EXPECT_GT(motion, 0.2f);
+  EXPECT_LE(motion, 1.0f + 1e-4f);
 }
 
 int main(int argc, char ** argv)

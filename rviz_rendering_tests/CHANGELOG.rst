@@ -2,6 +2,9 @@
 Changelog for package rviz_rendering_tests
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.2.0 (2026-12-23)
+-------------------
+
 17.1.0 (2026-12-11)
 -------------------
 * Avoid -Warray-bounds warning in createPaddedTriangle (GCC 15) (`#1938 <https://github.com/ros2/rviz/issues/1938>`_)

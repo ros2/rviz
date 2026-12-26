@@ -364,17 +364,13 @@ RenderSystem::setupResources()
   Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
     rviz_path + "/ogre_media/materials/glsl120/nogp", "FileSystem", "rviz_rendering");
   // Geometry shaders used by the point cloud materials when the driver supports them.
-  // Only parsed here; PointCloud drops the techniques using them below GLSL 1.50, before
-  // they are compiled.
+  // PointCloud drops the techniques using them if the driver can't compile them.
   Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
     rviz_path + "/ogre_media/materials/glsl150", "FileSystem", "rviz_rendering");
   Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
     rviz_path + "/ogre_media/materials/glsl150/include", "FileSystem", "rviz_rendering");
-  // Add resources that depend on a specific glsl version.
-  // Unfortunately, Ogre doesn't have a notion of glsl versions so we can't go
-  // the 'official' way of defining multiple schemes per material and let Ogre
-  // decide which one to use.
-  if (getGlslVersion() >= 120) {
+  // RViz needs at least OpenGL 2.1 (GLSL 1.20).
+  if (glsl_version_ >= 120) {
     Ogre::ResourceGroupManager::getSingleton().addResourceLocation(
       rviz_path + "/ogre_media/materials/scripts120", "FileSystem", "rviz_rendering");
   } else {

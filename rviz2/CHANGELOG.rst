@@ -2,6 +2,9 @@
 Changelog for package rviz2
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.2.0 (2026-12-23)
+-------------------
+
 17.1.0 (2026-12-11)
 -------------------
 * Remove ROS 1 remnants (`#1964 <https://github.com/ros2/rviz/issues/1964>`_)
