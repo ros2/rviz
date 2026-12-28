@@ -55,7 +55,13 @@ class QApplication;
 class VisualTestFixture : public testing::Test
 {
 public:
-  VisualTestFixture();
+  /**
+   * The default arguments are evaluated in the test which uses the fixture. So the images are
+   * those of the package which the test belongs to, not of this one.
+   */
+  explicit VisualTestFixture(
+    const std::string & source_directory_path = _SRC_DIR_PATH,
+    const std::string & build_directory_path = _BUILD_DIR_PATH);
   ~VisualTestFixture() override;
 
   static void SetUpTestCase();

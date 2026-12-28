@@ -47,12 +47,13 @@
 #include "rviz_visual_testing_framework/internal/display_handler.hpp"
 #include "rviz_visual_testing_framework/page_objects/base_page_object.hpp"
 
-VisualTestFixture::VisualTestFixture()
+VisualTestFixture::VisualTestFixture(
+  const std::string & source_directory_path, const std::string & build_directory_path)
 {
   test_name_ = ::testing::UnitTest::GetInstance()->current_test_info()->name();
   executor_ = std::make_shared<Executor>();
-  src_directory_path_ = std::string(_SRC_DIR_PATH);
-  build_directory_path_ = std::string(_BUILD_DIR_PATH);
+  src_directory_path_ = source_directory_path;
+  build_directory_path_ = build_directory_path;
   visual_test_ = std::make_unique<VisualTest>(
     visualizer_app_, executor_, src_directory_path_, build_directory_path_);
   all_display_ids_vector_ = std::make_shared<std::vector<int>>();
