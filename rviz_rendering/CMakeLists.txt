@@ -127,6 +127,20 @@ target_include_directories(rviz_rendering
 # which is appropriate when building the dll but not consuming it.
 target_compile_definitions(rviz_rendering PRIVATE "RVIZ_RENDERING_BUILDING_LIBRARY")
 
+# Where Ogre keeps its plugins and media differs between platforms and Ogre versions, so take the
+# directories from its CMake config. Below the prefix of rviz_ogre_vendor they are stored relative
+# to it, so that the installation stays relocatable.
+get_filename_component(_ogre_vendor_prefix "${rviz_ogre_vendor_DIR}/../../.." REALPATH)
+foreach(_dir OGRE_PLUGIN_DIR OGRE_MEDIA_DIR)
+  get_filename_component(_path "${${_dir}}" REALPATH)
+  file(RELATIVE_PATH _relative_path "${_ogre_vendor_prefix}" "${_path}")
+  if(NOT _relative_path MATCHES "^\\.\\." AND NOT IS_ABSOLUTE "${_relative_path}")
+    set(_path "${_relative_path}")
+  endif()
+  set_property(SOURCE src/rviz_rendering/render_system.cpp APPEND PROPERTY
+    COMPILE_DEFINITIONS "RVIZ_RENDERING_${_dir}=\"${_path}\"")
+endforeach()
+
 ament_export_dependencies(
   ament_cmake_ros_core
   Eigen3

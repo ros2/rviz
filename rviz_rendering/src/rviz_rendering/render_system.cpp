@@ -159,6 +159,16 @@ RenderSystem::forceNoStereo()
 namespace
 {
 
+// The directory is absolute, or relative to the prefix in which rviz_ogre_vendor is installed.
+std::filesystem::path get_ogre_directory(const std::string & directory)
+{
+  auto result = ament_index_cpp::get_resource("packages", "rviz_ogre_vendor");
+  if (!result.resourcePath) {
+    throw std::runtime_error("Could not find the package 'rviz_ogre_vendor'");
+  }
+  return result.resourcePath.value() / directory;
+}
+
 // Resolves MSN_SHADERGEN scheme lookups for FFP-only materials by asking the
 // RTShaderSystem to synthesize a shader-based technique from the Default
 // technique. Ogre 14's legacy GL FFP path does not produce lit output for
@@ -227,17 +237,12 @@ RenderSystem::setupShaderGenerator()
   // RTShaderSystem needs access to its shader template library (shipped with
   // Ogre's Media/ directory) and to the Main include dir for OgreUnifiedShader.h.
   // Register those into the OgreInternal group before initializing the generator.
-  auto result = ament_index_cpp::get_resource("packages", "rviz_ogre_vendor");
-  if (result.resourcePath) {
-    const std::filesystem::path ogre_media =
-      result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "share" / "OGRE-14.5" / "Media";
-    const std::string group =
-      Ogre::ResourceGroupManager::INTERNAL_RESOURCE_GROUP_NAME;
-    auto & rgm = Ogre::ResourceGroupManager::getSingleton();
-    rgm.addResourceLocation((ogre_media / "RTShaderLib").string(), "FileSystem", group);
-    rgm.addResourceLocation((ogre_media / "Main").string(), "FileSystem", group);
-    rgm.initialiseResourceGroup(group);
-  }
+  const std::filesystem::path ogre_media = get_ogre_directory(RVIZ_RENDERING_OGRE_MEDIA_DIR);
+  const std::string group = Ogre::ResourceGroupManager::INTERNAL_RESOURCE_GROUP_NAME;
+  auto & rgm = Ogre::ResourceGroupManager::getSingleton();
+  rgm.addResourceLocation((ogre_media / "RTShaderLib").string(), "FileSystem", group);
+  rgm.addResourceLocation((ogre_media / "Main").string(), "FileSystem", group);
+  rgm.initialiseResourceGroup(group);
 
   if (!Ogre::RTShader::ShaderGenerator::initialize()) {
     RVIZ_RENDERING_LOG_ERROR("Failed to initialize Ogre RTShaderSystem");
@@ -390,14 +395,7 @@ RenderSystem::setResourceDirectory()
 void
 RenderSystem::setPluginDirectory()
 {
-  auto result = ament_index_cpp::get_resource("packages", "rviz_ogre_vendor");
-#ifdef _WIN32
-  set_ogre_plugin_directory(
-    (result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "bin").string());
-#else
-  set_ogre_plugin_directory(
-    (result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "lib" / "OGRE").string());
-#endif
+  set_ogre_plugin_directory(get_ogre_directory(RVIZ_RENDERING_OGRE_PLUGIN_DIR).string());
 }
 
 void
