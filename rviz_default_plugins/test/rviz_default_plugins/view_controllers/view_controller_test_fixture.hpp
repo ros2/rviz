@@ -36,6 +36,7 @@
 #include <OgreViewport.h>
 
 #include "../displays/display_test_fixture.hpp"
+#include "rviz_rendering/render_window.hpp"
 
 using namespace ::testing;  // NOLINT
 
@@ -79,10 +80,14 @@ public:
     int to_x, int to_y, int from_x, int from_y,
     Qt::MouseButton button, Qt::KeyboardModifiers modifiers = Qt::NoModifier)
   {
+    // Controller fixtures specify device pixels, independently of the screen
+    // scale. Qt input positions must first be expressed in logical pixels.
+    const auto ratio = render_panel_->getRenderWindow()->devicePixelRatio();
+    const QPointF position(to_x / ratio, to_y / ratio);
     auto mouseEvent = new QMouseEvent(
-      QMouseEvent::MouseMove, QPointF(to_x, to_y), QPointF(to_x, to_y), Qt::LeftButton, button,
+      QMouseEvent::MouseMove, position, position, Qt::LeftButton, button,
       modifiers);
-    return {render_panel_.get(), mouseEvent, from_x, from_y};
+    return {render_panel_.get(), mouseEvent, QPoint(from_x, from_y)};
   }
 
   rviz_common::ViewportMouseEvent generateMousePressEvent(
@@ -100,7 +105,6 @@ public:
   rviz_common::ViewportMouseEvent generateMouseWheelEvent(int delta)
   {
     auto point = QPointF();
-#if (QT_VERSION >= QT_VERSION_CHECK(5, 14, 0))
     auto global_point = QPointF();
     auto pixel_delta = QPoint();
     auto angle_delta = QPoint(0, delta);
@@ -113,11 +117,7 @@ public:
       Qt::NoModifier,
       Qt::NoScrollPhase,
       false);
-#else
-    auto mouseEvent = new QWheelEvent(
-      point, delta, Qt::NoButton, Qt::NoModifier);
-#endif
-    return {render_panel_.get(), mouseEvent, 0, 0};
+    return {render_panel_.get(), mouseEvent, QPoint()};
   }
 
 protected:
@@ -135,9 +135,11 @@ private:
   rviz_common::ViewportMouseEvent generateMouseEvent(
     int x, int y, QMouseEvent::Type type, Qt::MouseButton button, Qt::KeyboardModifiers modifiers)
   {
-    auto mouseEvent = new QMouseEvent(type, QPointF(x, y), QPointF(x, y), button, button,
+    const auto ratio = render_panel_->getRenderWindow()->devicePixelRatio();
+    const QPointF position(x / ratio, y / ratio);
+    auto mouseEvent = new QMouseEvent(type, position, position, button, button,
       modifiers);
-    return {render_panel_.get(), mouseEvent, x, y};
+    return {render_panel_.get(), mouseEvent, QPoint(x, y)};
   }
 
 public:

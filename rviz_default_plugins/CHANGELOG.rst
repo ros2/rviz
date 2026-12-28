@@ -2,6 +2,134 @@
 Changelog for package rviz_default_plugins
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.2.0 (2026-12-23)
+-------------------
+* Add Navigate At Cursor option to the Orbit view controller (`#1973 <https://github.com/ros2/rviz/issues/1973>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Scale XYOrbit pan limit with camera distance (`#1963 <https://github.com/ros2/rviz/issues/1963>`_)
+  The pan step was limited to 1 m per mouse event. When the camera is
+  zoomed out, this limit made panning feel stuck. Make the limit
+  proportional to the camera distance.
+  Fixes `#1728 <https://github.com/ros2/rviz/issues/1728>`_
+  Co-authored-by: suryakanth <suryakanth@anscer.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* rviz_default_plugins: release the test fixtures' ROS node before rclcpp::shutdown (`#1972 <https://github.com/ros2/rviz/issues/1972>`_)
+  The display test fixtures keep their RosClientAbstraction (and its node) in a static
+  unique_ptr that TearDownTestCase never resets, so the node is destroyed by an exit
+  handler. With rmw_zenoh_cpp that aborts in z_undeclare_queryable: Zenoh cannot be
+  called once the process is exiting. Reset it in TearDownTestCase.
+* Add level of detail for large point clouds (`#1906 <https://github.com/ros2/rviz/issues/1906>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Walk the joint checkboxes once per Robot visibility update (`#1880 <https://github.com/ros2/rviz/issues/1880>`_)
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Add regression test for LaserScan tolerance after resubscribing (`#1971 <https://github.com/ros2/rviz/issues/1971>`_)
+  Follow-up to `#1700 <https://github.com/ros2/rviz/issues/1700>`_.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Fix LaserScan reset not invalidating the time_tolerance\_ (`#1700 <https://github.com/ros2/rviz/issues/1700>`_)
+* Fix RobotLink Ogre resource leak (`#1879 <https://github.com/ros2/rviz/issues/1879>`_)
+* Fix render surface size on scaled displays (`#1870 <https://github.com/ros2/rviz/issues/1870>`_)
+  Co-authored-by: John Cameron Furey <jcameronfurey@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Do not store the TF tree in the rviz config (`#1967 <https://github.com/ros2/rviz/issues/1967>`_)
+* Release Image and Camera resources when displays are removed (`#1885 <https://github.com/ros2/rviz/issues/1885>`_)
+  * Remove materials and nodes when Image and Camera displays are destroyed
+  Generated-by: OpenAI Codex (GPT-6), Claude Opus 5.5
+  * Release cameras when render panels are destroyed
+  Generated-by: OpenAI Codex (GPT-6), Claude Opus 5.5
+  * Name the render panel camera node once
+  Build the node name next to the camera name and use that one variable
+  for both creation and cleanup, so the two cannot drift apart.
+  Co-Authored-By: Claude Fable 5.2 <noreply@anthropic.com>
+  ---------
+  Co-authored-by: Claude Fable 5.2 <noreply@anthropic.com>
+* Contributors: Alejandro Hernández Cordero, Giorgio Medico, Hugal31, John Cameron Furey, Michael Carroll, Suryakanth S, Tim Clephas, Yurii Fito, taeraemon
+
+17.1.0 (2026-12-11)
+-------------------
+* Store point cloud colours packed like the hardware buffers (`#1905 <https://github.com/ros2/rviz/issues/1905>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Fix out-of-bounds read in ROSImageTexture::update() (`#1943 <https://github.com/ros2/rviz/issues/1943>`_)
+  An `Image` with less data than its width and height require makes RViz
+  read out of bounds and crash.
+  `update()` uploads `width * height` pixels from the (possibly converted)
+  image data, but only checks the data size when repacking padded rows.
+  `Ogre::Image::loadRawData()` used to reject data of the wrong size, but
+  https://github.com/ros2/rviz/pull/1740 replaced it with
+  `blitFromMemory()`, which does not check it.
+  Return `false` if the data is too small for the image dimensions.
+  No backport needed: no non-EOL distro has `#1740 <https://github.com/ros2/rviz/issues/1740>`_. If it gets backported
+  (e.g., https://github.com/ros2/rviz/pull/1835 for Lyrical), this should
+  be backported along with it.
+* Fix out-of-bounds read in RGB8 point cloud transformer (`#1941 <https://github.com/ros2/rviz/issues/1941>`_)
+  A `PointCloud2` whose `rgb`/`rgba` field offset points past the end of
+  the point data makes RViz read out of bounds and crash
+  (CVE-2026-134048).
+  `RGB8PCTransformer::transform()` reads 4 bytes at the field offset for
+  each point, but nothing validates the offset: the only upstream check
+  compares `data.size()` to `width * height * point_step`.
+  Return `false` if the last color read would go past the end of the data.
+  This should be backported to Lyrical, Jazzy, and Humble.
+* Release transformed points once they are in the point cloud (`#1904 <https://github.com/ros2/rviz/issues/1904>`_)
+  CloudInfo::transformed_points\_ and the rviz_rendering::PointCloud built
+  from it held the same points, so every displayed point was kept in RAM
+  twice (28 bytes each), on top of the message.
+  Free transformed_points\_ right after the cloud is built, and read
+  positions for selection and the point count for the status from the
+  cloud instead (new PointCloud::getPoint() and getNumPoints()). With 1000
+  accumulated KITTI scans (121M points) resident memory went from 27.4 to
+  25.3 GiB.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Contributors: Christophe Bedard, taeraemon
+
+17.0.0 (2026-11-24)
+-------------------
+* Remove ROS 1 leftovers (`#1930 <https://github.com/ros2/rviz/issues/1930>`_)
+* Destroy point cloud transformers before their factory (`#1912 <https://github.com/ros2/rviz/issues/1912>`_)
+* Read signed point cloud fields as signed values (`#1910 <https://github.com/ros2/rviz/issues/1910>`_)
+* Support embedded meshes in MESH_RESOURCE markers (`#1900 <https://github.com/ros2/rviz/issues/1900>`_)
+* addPoints(vector&&) overload (`#1863 <https://github.com/ros2/rviz/issues/1863>`_)
+* const ref params and std::move (`#1862 <https://github.com/ros2/rviz/issues/1862>`_)
+* Fix FrameView/FrameAligned Controller to track orientation of the frame (`#1653 <https://github.com/ros2/rviz/issues/1653>`_)
+* Add -fpch-preprocess for GCC so ccache can cache PCH-using compiles (`#1911 <https://github.com/ros2/rviz/issues/1911>`_)
+* Precompile common Qt6/OGRE/std headers in rviz_default_plugins (`#1907 <https://github.com/ros2/rviz/issues/1907>`_)
+* Remove warning in overlay_camera_display (`#1895 <https://github.com/ros2/rviz/issues/1895>`_)
+* Contributors: Akhmad, Alejandro Hernández Cordero, Johannes Waibel, Matthijs van der Burgh, Michael Carroll, Rahul Seervi
+
+16.0.4 (2026-10-09)
+-------------------
+* Add OverlayImage and OverlayCamera displays and an OverlayPicker tool (`#1830 <https://github.com/ros2/rviz/issues/1830>`_)
+* Fix Invoke deprecation (`#1892 <https://github.com/ros2/rviz/issues/1892>`_)
+* Replace retained points when retransforming clouds (`#1882 <https://github.com/ros2/rviz/issues/1882>`_)
+* Remove old CMake export calls (`#1889 <https://github.com/ros2/rviz/issues/1889>`_)
+* rviz_default_plugins optimizations (`#1860 <https://github.com/ros2/rviz/issues/1860>`_)
+* String optimization (`#1861 <https://github.com/ros2/rviz/issues/1861>`_)
+* Minor fixes (`#1864 <https://github.com/ros2/rviz/issues/1864>`_)
+* Fix TF trajectory build warnings (`#1867 <https://github.com/ros2/rviz/issues/1867>`_)
+* Add TFTrajectory display to visualize the path a TF frame has taken (`#1831 <https://github.com/ros2/rviz/issues/1831>`_)
+* Decouple template-heavy dependencies from VisualTestFixture (`#1857 <https://github.com/ros2/rviz/issues/1857>`_)
+* rviz_default_plugins: Granular includes and include what you use (`#1855 <https://github.com/ros2/rviz/issues/1855>`_)
+* Contributors: Alejandro Hernández Cordero, Iori Yanokura, John Cameron Furey, Maurice Alexander Purnawan, Scott K Logan, Tanish Jain, mosfet80
+
+16.0.3 (2026-09-02)
+-------------------
+* Removed Qt5 dependency (`#1847 <https://github.com/ros2/rviz/issues/1847>`_)
+* Fix for every old swatch leaking a scene_node\_ (`#1843 <https://github.com/ros2/rviz/issues/1843>`_)
+* Discover point cloud transports dynamically (`#1842 <https://github.com/ros2/rviz/issues/1842>`_)
+* Disable cursor-pixel readout in `CameraDisplay` (`#1748 <https://github.com/ros2/rviz/issues/1748>`_)
+* Fix memory leaks related to OdometryDisplay (`#1833 <https://github.com/ros2/rviz/issues/1833>`_)
+* Cleanup headers (`#1829 <https://github.com/ros2/rviz/issues/1829>`_)
+* split rviz_default_plugins into per-family shared libraries (`#1826 <https://github.com/ros2/rviz/issues/1826>`_)
+* Optimize rclcpp headers (`#1824 <https://github.com/ros2/rviz/issues/1824>`_)
+* Optimize ogre headers (`#1823 <https://github.com/ros2/rviz/issues/1823>`_)
+* Optimize include headers (`#1799 <https://github.com/ros2/rviz/issues/1799>`_)
+* Moved implementation to cpp (`#1798 <https://github.com/ros2/rviz/issues/1798>`_)
+* Contributors: Alejandro Hernández Cordero, Arne Baeyens, Matthew Shields, Maurice Alexander Purnawan, Paul Erik Frivold
+
 16.0.2 (2026-07-14)
 -------------------
 * use C++ 20 in default. (`#1810 <https://github.com/ros2/rviz/issues/1810>`_)

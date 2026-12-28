@@ -35,9 +35,13 @@
 
 #include <QApplication>  // NOLINT
 #include <QKeyEvent>  // NOLINT
+#include <OgreMaterialManager.h>  // NOLINT
 #include <OgreRectangle2D.h>  // NOLINT
 
 #include "../../ogre_testing_environment.hpp"
+#include "rclcpp/clock.hpp"
+#include "rclcpp/utilities.hpp"
+
 #include "rviz_common/viewport_mouse_event.hpp"
 #include "rviz_common/display_context.hpp"
 #include "rviz_common/panel_dock_widget.hpp"
@@ -77,6 +81,7 @@ public:
   static void TearDownTestCase()
   {
     transformation_manager_.reset();
+    ros_client_abstraction_.reset();
     rclcpp::shutdown();
   }
 
@@ -92,7 +97,7 @@ public:
     ON_CALL(*context_, getTransformationManager())
     .WillByDefault(Return(transformation_manager_.get()));
     ON_CALL(*context_, getRosNodeAbstraction())
-    .WillByDefault(Invoke([]() {return rviz_ros_node_;}));
+    .WillByDefault([]() {return rviz_ros_node_;});
   }
 
   static std::shared_ptr<rviz_default_plugins::OgreTestingEnvironment> testing_environment_;
@@ -147,6 +152,31 @@ TEST_F(ImageDisplayTestFixture, initialize_propagates_smooth_scaling_to_texture)
 
   ImageDisplay imageDisplay(std::move(texture_));
   imageDisplay.initialize(context_.get());
+}
+
+TEST_F(ImageDisplayTestFixture, destroying_display_releases_its_material) {
+  auto panel = new rviz_common::PanelDockWidget("panelDockWidget");
+  EXPECT_CALL(*window_manager_, addPane(_, _, _, _)).WillOnce(Return(panel));
+  EXPECT_CALL(*context_, getFixedFrame()).WillOnce(Return(""));
+
+  auto & materials = Ogre::MaterialManager::getSingleton();
+  auto count_image_materials = [&materials]() {
+      size_t count = 0;
+      auto resources = materials.getResourceIterator();
+      while (resources.hasMoreElements()) {
+        if (resources.getNext()->getName().find("ImageDisplayObject") == 0) {
+          ++count;
+        }
+      }
+      return count;
+    };
+  const auto before = count_image_materials();
+  {
+    ImageDisplay display(std::move(texture_));
+    display.initialize(context_.get());
+    EXPECT_EQ(count_image_materials(), before + 1);
+  }
+  EXPECT_EQ(count_image_materials(), before);
 }
 
 int main(int argc, char ** argv)

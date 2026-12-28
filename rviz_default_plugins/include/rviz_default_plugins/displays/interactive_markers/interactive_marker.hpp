@@ -53,6 +53,7 @@
 #include <visualization_msgs/msg/interactive_marker_feedback.hpp>
 
 #include <rclcpp/publisher.hpp>
+#include <rclcpp/time.hpp>
 
 #include "rviz_common/display_context.hpp"
 #include "rviz_common/properties/status_property.hpp"
@@ -291,17 +292,11 @@ private:
   /// Which control has popped up the menu
   std::string last_control_name_;
 
-  double heart_beat_t_;
-
   // Visual aids
 
   std::unique_ptr<rviz_rendering::Axes> axes_;
 
   InteractiveMarkerControlPtr description_control_;
-
-  std::string topic_ns_;
-
-  std::string client_id_;
 
   std::recursive_mutex mutex_;
 

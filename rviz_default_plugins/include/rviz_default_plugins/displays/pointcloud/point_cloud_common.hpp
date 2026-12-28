@@ -67,6 +67,11 @@
 
 #endif
 
+namespace Ogre
+{
+class FrameListener;
+}  // namespace Ogre
+
 namespace rviz_common
 {
 
@@ -114,6 +119,7 @@ struct RVIZ_DEFAULT_PLUGINS_POINTCLOUD_PUBLIC CloudInfo
   std::shared_ptr<rviz_rendering::PointCloud> cloud_;
   PointCloudSelectionHandlerPtr selection_handler_;
 
+  /// Points of message_ while they are being transformed; empty once they are in cloud_.
   std::vector<rviz_rendering::PointCloud::Point> transformed_points_;
 
   Ogre::Quaternion orientation_;
@@ -140,6 +146,8 @@ public:
 
   explicit PointCloudCommon(rviz_common::Display * display);
 
+  ~PointCloudCommon() override;
+
   void initialize(rviz_common::DisplayContext * context, Ogre::SceneNode * scene_node);
 
   void reset();
@@ -162,6 +170,7 @@ public:
   rviz_common::properties::EnumProperty * color_transformer_property_;
   rviz_common::properties::EnumProperty * style_property_;
   rviz_common::properties::FloatProperty * decay_time_property_;
+  rviz_common::properties::FloatProperty * screen_density_property_;
 
   void setAutoSize(bool auto_size);
 
@@ -173,6 +182,7 @@ private Q_SLOTS:
   void updateStyle();
   void updateBillboardSize();
   void updateAlpha();
+  void updateScreenDensity();
   void updateXyzTransformer();
   void updateColorTransformer();
   void setXyzTransformerOptions(rviz_common::properties::EnumProperty * prop);
@@ -197,8 +207,8 @@ private:
 
   void loadTransformers();
   void loadTransformer(
-    PointCloudTransformerPtr trans,
-    std::string name,
+    const PointCloudTransformerPtr & trans,
+    const std::string & name,
     const std::string & lookup_name);
 
   float getSelectionBoxSize();
@@ -206,6 +216,8 @@ private:
   void fillTransformerOptions(rviz_common::properties::EnumProperty * prop, uint32_t mask);
 
   void insertNewClouds(float point_decay_time, const rclcpp::Time & now);
+
+  void updateLevelOfDetail();
   float getSizeForRenderMode(const rviz_rendering::PointCloud::RenderMode & mode);
 
   void updateTransformerProperties();
@@ -223,7 +235,7 @@ private:
   void removeObsoleteCloudInfos();
 
   bool cloudInfoIsDecayed(
-    CloudInfoPtr cloud_info, float point_decay_time, const rclcpp::Time & now);
+    const CloudInfoPtr & cloud_info, float point_decay_time, const rclcpp::Time & now);
 
   D_CloudInfo cloud_infos_;
 
@@ -252,6 +264,9 @@ private:
   bool needs_retransform_;
 
   std::unique_ptr<PointCloudTransformerFactory> transformer_factory_;
+
+  /// Calls updateLevelOfDetail() when a frame starts, once the camera has moved for it.
+  std::unique_ptr<Ogre::FrameListener> level_of_detail_listener_;
 
   rviz_common::Display * display_;
   rviz_common::DisplayContext * context_;

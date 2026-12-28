@@ -33,8 +33,16 @@
 
 #include <algorithm>
 #include <cassert>
+#include <cmath>
+#include <limits>
+#include <numeric>
 #include <sstream>
+#include <utility>
 #include <vector>
+
+#ifdef _MSC_VER
+#include <intrin.h>
+#endif
 
 #include <OgreHardwareBuffer.h>
 #include <OgreSceneManager.h>
@@ -54,6 +62,7 @@
 #include "rviz_rendering/custom_parameter_indices.hpp"
 #include "rviz_rendering/logging.hpp"
 #include "rviz_rendering/material_manager.hpp"
+#include "rviz_rendering/render_system.hpp"
 
 // TODO(greimela): Add again after clearing up the module dependencies
 // #include "rviz_rendering/selection/forwards.hpp"
@@ -204,38 +213,53 @@ Ogre::MaterialPtr PointCloud::getMaterialForRenderMode(RenderMode mode)
   }
 }
 
+static bool isGeometryShaderTechnique(const Ogre::Technique * technique)
+{
+  const std::string & name = technique->getName();
+  return name == "gp" || name.rfind("gp_", 0) == 0;
+}
+
+static void removeGeometryShaderTechniques(const Ogre::MaterialPtr & material)
+{
+  for (auto i = material->getTechniques().size(); i-- > 0; ) {
+    if (isGeometryShaderTechnique(material->getTechniques()[i])) {
+      material->removeTechnique(static_cast<uint16_t>(i));
+    }
+  }
+}
+
+void loadPointCloudMaterial(const Ogre::MaterialPtr & material)
+{
+  material->load();
+
+  const auto & techniques = material->getTechniques();
+  const bool all_gp_supported = std::all_of(
+    techniques.begin(), techniques.end(), [](const Ogre::Technique * technique) {
+      return !isGeometryShaderTechnique(technique) || technique->isSupported();
+    });
+  if (!all_gp_supported) {
+    removeGeometryShaderTechniques(material);
+    material->compile();
+  }
+}
+
+void loadPointCloudMaterial(const Ogre::MaterialPtr & material, int glsl_version)
+{
+  if (glsl_version < 150) {
+    removeGeometryShaderTechniques(material);
+  }
+  loadPointCloudMaterial(material);
+}
+
 PointCloud::PointCloud()
 : point_count_(0),
   common_direction_(Ogre::Vector3::NEGATIVE_UNIT_Z),
   common_up_vector_(Ogre::Vector3::UNIT_Y),
   color_by_index_(false),
+  level_of_detail_(false),
+  point_budget_camera_(nullptr),
   current_mode_supports_geometry_shader_(false)
 {
-  std::stringstream ss;
-  static int count = 0;
-  ss << "PointCloudMaterial" << count++;
-  point_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudPoint");
-  square_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudSquare");
-  flat_square_material_ = Ogre::MaterialManager::getSingleton().getByName(
-    "rviz/PointCloudFlatSquare");
-  sphere_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudSphere");
-  tile_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudTile");
-  box_material_ = Ogre::MaterialManager::getSingleton().getByName("rviz/PointCloudBox");
-
-  point_material_ = Ogre::MaterialPtr(point_material_)->clone(ss.str() + "Point");
-  square_material_ = Ogre::MaterialPtr(square_material_)->clone(ss.str() + "Square");
-  flat_square_material_ = Ogre::MaterialPtr(flat_square_material_)->clone(ss.str() + "FlatSquare");
-  sphere_material_ = Ogre::MaterialPtr(sphere_material_)->clone(ss.str() + "Sphere");
-  tile_material_ = Ogre::MaterialPtr(tile_material_)->clone(ss.str() + "Tiles");
-  box_material_ = Ogre::MaterialPtr(box_material_)->clone(ss.str() + "Box");
-
-  point_material_->load();
-  square_material_->load();
-  flat_square_material_->load();
-  sphere_material_->load();
-  tile_material_->load();
-  box_material_->load();
-
   setAlpha(1.0f);
   setRenderMode(RM_SPHERES);
   setDimensions(0.01f, 0.01f, 0.01f);
@@ -243,29 +267,9 @@ PointCloud::PointCloud()
   clear();
 }
 
-static void removeMaterial(Ogre::MaterialPtr & material)
-{
-  Ogre::ResourcePtr resource(material);
-  Ogre::MaterialManager::getSingleton().remove(resource);
-}
-
 PointCloud::~PointCloud()
 {
   clear();
-
-  point_material_->unload();
-  square_material_->unload();
-  flat_square_material_->unload();
-  sphere_material_->unload();
-  tile_material_->unload();
-  box_material_->unload();
-
-  removeMaterial(point_material_);
-  removeMaterial(square_material_);
-  removeMaterial(flat_square_material_);
-  removeMaterial(sphere_material_);
-  removeMaterial(tile_material_);
-  removeMaterial(box_material_);
 }
 
 const Ogre::AxisAlignedBox & PointCloud::getBoundingBox() const
@@ -309,13 +313,6 @@ void PointCloud::clear()
   bounding_box_.setNull();
 
   if (getParentSceneNode()) {
-    for (auto const & renderable : renderables_) {
-      // Ogre 14.x asserts that the object is attached to this node; only
-      // detach renderables that were actually attached.
-      if (renderable->isAttached()) {
-        getParentSceneNode()->detachObject(renderable.get());
-      }
-    }
     getParentSceneNode()->needUpdate();
   }
 
@@ -334,12 +331,12 @@ void PointCloud::regenerateAll()
     return;
   }
 
-  V_Point points;
-  points.swap(points_);
+  V_Point points = getPoints();
+  points_.clear();
 
   clear();
 
-  addPoints(points.begin(), points.end());
+  addPoints(std::move(points));
 }
 
 void PointCloud::setColorByIndex(bool set)
@@ -452,25 +449,49 @@ void setReplace(const Ogre::MaterialPtr & mat)
   }
 }
 
+// The materials of all point clouds only differ in their blending mode; everything else is set
+// per renderable with custom parameters. Sharing them lets Ogre render many clouds in one pass
+// instead of switching materials for every cloud. They are shared by every PointCloud, so never
+// change them for a single cloud, and they live as long as the MaterialManager.
+static Ogre::MaterialPtr getSharedMaterial(const std::string & base_name, bool alpha_blending)
+{
+  const std::string name = base_name + (alpha_blending ? "/AlphaBlended" : "/Opaque");
+  auto & manager = Ogre::MaterialManager::getSingleton();
+  Ogre::MaterialPtr material = manager.getByName(name);
+  if (!material) {
+    material = manager.getByName(base_name)->clone(name);
+    loadPointCloudMaterial(material);
+    if (alpha_blending) {
+      setAlphaBlending(material);
+    } else {
+      setReplace(material);
+    }
+  }
+  return material;
+}
+
+void PointCloud::setMaterials(bool alpha_blending)
+{
+  point_material_ = getSharedMaterial("rviz/PointCloudPoint", alpha_blending);
+  square_material_ = getSharedMaterial("rviz/PointCloudSquare", alpha_blending);
+  flat_square_material_ = getSharedMaterial("rviz/PointCloudFlatSquare", alpha_blending);
+  sphere_material_ = getSharedMaterial("rviz/PointCloudSphere", alpha_blending);
+  tile_material_ = getSharedMaterial("rviz/PointCloudTile", alpha_blending);
+  box_material_ = getSharedMaterial("rviz/PointCloudBox", alpha_blending);
+
+  if (current_material_) {
+    current_material_ = getMaterialForRenderMode(render_mode_);
+    for (auto & renderable : renderables_) {
+      renderable->setMaterial(current_material_);
+    }
+  }
+}
+
 void PointCloud::setAlpha(float alpha, bool per_point_alpha)
 {
   alpha_ = alpha;
 
-  if (alpha < rviz_rendering::unit_alpha_threshold || per_point_alpha) {
-    setAlphaBlending(point_material_);
-    setAlphaBlending(square_material_);
-    setAlphaBlending(flat_square_material_);
-    setAlphaBlending(sphere_material_);
-    setAlphaBlending(tile_material_);
-    setAlphaBlending(box_material_);
-  } else {
-    setReplace(point_material_);
-    setReplace(square_material_);
-    setReplace(flat_square_material_);
-    setReplace(sphere_material_);
-    setReplace(tile_material_);
-    setReplace(box_material_);
-  }
+  setMaterials(alpha < rviz_rendering::unit_alpha_threshold || per_point_alpha);
 
   Ogre::Vector4 alpha4(alpha_, alpha_, alpha_, alpha_);
   for (auto & renderable : renderables_) {
@@ -481,9 +502,154 @@ void PointCloud::setAlpha(float alpha, bool per_point_alpha)
 void PointCloud::setColor(const Ogre::ColourValue & color)
 {
   for (auto & point : points_) {
-    point.setColor(color.r, color.g, color.b, color.a);
+    point.color = color.getAsRGBA();
   }
   regenerateAll();
+}
+
+// Whether a point has a real position, i.e. is finite and not at kInvalidPointCoordinate.
+static bool isValidPoint(const Ogre::Vector3 & position)
+{
+  const bool finite =
+    std::isfinite(position.x) && std::isfinite(position.y) && std::isfinite(position.z);
+  const bool placeholder = position.x == PointCloud::kInvalidPointCoordinate &&
+    position.y == PointCloud::kInvalidPointCoordinate &&
+    position.z == PointCloud::kInvalidPointCoordinate;
+  return finite && !placeholder;
+}
+
+// A step through [0, n) that visits every index once and spreads consecutive visits evenly
+// (golden ratio), so that any prefix of the visiting order is a uniform subset.
+static uint32_t lowDiscrepancyStride(uint32_t n)
+{
+  if (n < 3) {
+    return 1;
+  }
+  auto stride = static_cast<uint32_t>(n * 0.6180339887);
+  while (std::gcd(stride, n) != 1) {
+    ++stride;
+  }
+  return stride;
+}
+
+// Index of the highest set bit of v, which must not be 0.
+static int highestSetBit(uint64_t v)
+{
+#ifdef _MSC_VER
+  unsigned long index;  // NOLINT(runtime/int): _BitScanReverse64 takes an unsigned long
+  _BitScanReverse64(&index, v);
+  return static_cast<int>(index);
+#else
+  return 63 - __builtin_clzll(v);
+#endif
+}
+
+// Spreads the low 21 bits of v so that there are two zero bits between each of them.
+static uint64_t spreadBits(uint64_t v)
+{
+  v &= 0x1fffff;
+  v = (v | v << 32) & 0x1f00000000ffffull;
+  v = (v | v << 16) & 0x1f0000ff0000ffull;
+  v = (v | v << 8) & 0x100f00f00f00f00full;
+  v = (v | v << 4) & 0x10c30c30c30c30c3ull;
+  v = (v | v << 2) & 0x1249249249249249ull;
+  return v;
+}
+
+// Orders n points so that every prefix of the order covers the space they occupy evenly:
+// first one point per coarse voxel, then one more per voxel of half that size, and so on.
+// Sparse regions are therefore kept when a prefix is drawn, redundant points go last.
+static std::vector<uint32_t> levelOfDetailOrder(
+  std::vector<PointCloud::Point>::const_iterator first, uint32_t n)
+{
+  constexpr int kLevels = 12;
+  // Level l has voxels with an edge of extent / 2^(l + 2), so it uses the top l + 2 bits of
+  // each axis of a voxel index with kBits bits.
+  constexpr int kBits = kLevels + 1;
+  constexpr int kIndexBits = 25;
+  static_assert(3 * kBits + kIndexBits <= 64, "voxel code and index must fit in 64 bits");
+  assert(n < (1u << kIndexBits));
+
+  // Points that are not valid are left out of the grid, which they would otherwise stretch so
+  // much that all valid points fall into a few voxels; they stay at the last level.
+  Ogre::AxisAlignedBox box;
+  std::vector<uint32_t> valid;
+  valid.reserve(n);
+  for (uint32_t i = 0; i < n; ++i) {
+    if (isValidPoint(first[i].position)) {
+      box.merge(first[i].position);
+      valid.push_back(i);
+    }
+  }
+  const Ogre::Real extent = box.isFinite() ? box.getSize().length() : 0.0f;
+  std::vector<uint8_t> level(n, kLevels);
+
+  if (extent > 0.0f && std::isfinite(extent)) {
+    // Sort the points by the Morton code of their finest voxel (index in the low bits), so the
+    // voxels of every level are contiguous. A point is the first of its voxel at the coarsest
+    // level at which its code differs from the previous one.
+    const Ogre::Vector3 minimum = box.getMinimum();
+    const Ogre::Real scale = static_cast<Ogre::Real>(1 << kBits) / extent;
+    const auto quantize = [scale](Ogre::Real v) {
+        return static_cast<uint64_t>(
+          std::min(std::max(v * scale, 0.0f), static_cast<Ogre::Real>((1 << kBits) - 1)));
+      };
+    std::vector<uint64_t> codes(valid.size());
+    for (size_t k = 0; k < valid.size(); ++k) {
+      const uint32_t i = valid[k];
+      const Ogre::Vector3 v = first[i].position - minimum;
+      codes[k] = (spreadBits(quantize(v.x)) << 2 | spreadBits(quantize(v.y)) << 1 |
+        spreadBits(quantize(v.z))) << kIndexBits | i;
+    }
+    std::vector<uint64_t> sorted(codes.size());
+    for (int shift = kIndexBits; shift < 64; shift += 8) {
+      uint32_t count[257] = {0};
+      for (uint64_t code : codes) {
+        ++count[((code >> shift) & 255) + 1];
+      }
+      std::partial_sum(count, count + 257, count);
+      for (uint64_t code : codes) {
+        sorted[count[(code >> shift) & 255]++] = code;
+      }
+      codes.swap(sorted);
+    }
+    for (size_t k = 0; k < codes.size(); ++k) {
+      const auto i = static_cast<uint32_t>(codes[k] & ((1u << kIndexBits) - 1));
+      const uint64_t difference = k == 0 ? ~0ull : (codes[k] ^ codes[k - 1]) >> kIndexBits;
+      if (difference != 0) {
+        const int highest_bit = highestSetBit(difference);
+        const int depth = k == 0 ? 0 : kBits - 1 - highest_bit / 3;
+        level[i] = static_cast<uint8_t>(std::min(kLevels, std::max(0, depth - 1)));
+      }
+    }
+  }
+
+  // Sort by level; inside a level, spread the points with a low discrepancy stride.
+  std::vector<uint32_t> count(kLevels + 2, 0);
+  for (uint32_t i = 0; i < n; ++i) {
+    ++count[level[i] + 1];
+  }
+  std::partial_sum(count.begin(), count.end(), count.begin());
+  std::vector<uint32_t> by_level(n);
+  std::vector<uint32_t> next(count.begin(), count.end() - 1);
+  for (uint32_t i = 0; i < n; ++i) {
+    by_level[next[level[i]]++] = i;
+  }
+  std::vector<uint32_t> order(n);
+  for (int l = 0; l <= kLevels; ++l) {
+    const uint32_t begin = count[l];
+    const uint32_t size = count[l + 1] - begin;
+    const uint32_t stride = lowDiscrepancyStride(size);
+    uint32_t index = 0;
+    for (uint32_t k = 0; k < size; ++k) {
+      order[begin + k] = by_level[begin + index];
+      index += stride;
+      if (index >= size) {
+        index -= size;
+      }
+    }
+  }
+  return order;
 }
 
 void PointCloud::addPoints(
@@ -494,27 +660,54 @@ void PointCloud::addPoints(
     return;
   }
   auto num_points = static_cast<uint32_t>(std::distance(start_iterator, stop_iterator));
-  points_.insert(points_.cend(), start_iterator, stop_iterator);
-
-  RenderableInternals internals = createNewRenderable(num_points);
-
-  for (auto current_point = start_iterator; current_point < stop_iterator; ++current_point) {
-    if (internals.bufferIsFull()) {
-      assert(internals.noBufferOverflowOccurred());
-
-      finishRenderable(
-        internals,
-        static_cast<uint32_t>(internals.rend->getBuffer()->getNumVertices()));
-
-      internals = createNewRenderable(static_cast<uint32_t>(stop_iterator - current_point));
-    }
-    internals.aabb.merge(current_point->position);
-    internals = addPointToHardwareBuffer(
-      internals, current_point,
-      static_cast<uint32_t>(current_point - start_iterator));
+  points_.reserve(points_.size() + num_points);
+  for (auto point = start_iterator; point != stop_iterator; ++point) {
+    points_.push_back({point->position, point->color.getAsRGBA()});
   }
+  createRenderablesForPoints(start_iterator, stop_iterator);
+}
 
-  finishRenderable(internals, internals.current_vertex_count);
+void PointCloud::addPoints(std::vector<Point> && points)
+{
+  addPoints(points.begin(), points.end());
+  // The points are stored packed, so the buffer cannot be taken over; free it instead, as callers
+  // rely on the move to release their copy.
+  std::vector<Point>().swap(points);
+}
+
+void PointCloud::createRenderablesForPoints(
+  std::vector<Point>::iterator start_iterator,
+  std::vector<Point>::iterator stop_iterator)
+{
+  auto num_points = static_cast<uint32_t>(std::distance(start_iterator, stop_iterator));
+
+  const float * vertices = getVertices();
+  const uint32_t vertices_per_point = getVerticesPerPoint();
+
+  for (auto chunk_start = start_iterator; chunk_start < stop_iterator; ) {
+    RenderableInternals internals =
+      createNewRenderable(static_cast<uint32_t>(stop_iterator - chunk_start));
+    const uint32_t chunk_size = internals.buffer_size / vertices_per_point;
+    // With level of detail, a renderable draws a prefix of its buffer, so fill it in an order
+    // in which every prefix covers the whole chunk.
+    const std::vector<uint32_t> order =
+      level_of_detail_ ? levelOfDetailOrder(chunk_start, chunk_size) : std::vector<uint32_t>();
+
+    for (uint32_t i = 0; i < chunk_size; ++i) {
+      auto current_point = chunk_start + (order.empty() ? i : order[i]);
+      if (isValidPoint(current_point->position)) {
+        internals.aabb.merge(current_point->position);
+      }
+      addPointToHardwareBuffer(
+        internals, current_point,
+        static_cast<uint32_t>(current_point - start_iterator),
+        vertices, vertices_per_point);
+    }
+    assert(internals.noBufferOverflowOccurred());
+
+    finishRenderable(internals, internals.current_vertex_count);
+    chunk_start += chunk_size;
+  }
 
   point_count_ += num_points;
 
@@ -527,9 +720,11 @@ PointCloud::RenderableInternals
 PointCloud::createNewRenderable(uint32_t number_of_points_to_be_added)
 {
   RenderableInternals internals;
-  internals.buffer_size = std::min<uint32_t>(
-    VERTEX_BUFFER_CAPACITY,
-    number_of_points_to_be_added * getVerticesPerPoint());
+  // In 64 bits: a large cloud times up to 36 vertices per point overflows 32 bits.
+  internals.buffer_size = static_cast<uint32_t>(
+    std::min<uint64_t>(
+      VERTEX_BUFFER_CAPACITY,
+      static_cast<uint64_t>(number_of_points_to_be_added) * getVerticesPerPoint()));
 
   internals.rend = createRenderable(internals.buffer_size, getRenderOperationType());
 
@@ -592,20 +787,20 @@ uint32_t PointCloud::getColorForPoint(
   return color;
 }
 
-PointCloud::RenderableInternals
+void
 PointCloud::addPointToHardwareBuffer(
-  PointCloud::RenderableInternals internals,
-  std::vector<PointCloud::Point>::iterator point, uint32_t current_point)
+  PointCloud::RenderableInternals & internals,
+  std::vector<PointCloud::Point>::iterator point, uint32_t current_point,
+  const float * vertices, uint32_t vertices_per_point)
 {
   uint32_t color = getColorForPoint(current_point, point);
-  float * vertices = getVertices();
   float * float_buffer = internals.float_buffer;
 
   float x = point->position.x;
   float y = point->position.y;
   float z = point->position.z;
 
-  for (uint32_t j = 0; j < getVerticesPerPoint(); ++j, ++internals.current_vertex_count) {
+  for (uint32_t j = 0; j < vertices_per_point; ++j) {
     *float_buffer++ = x;
     *float_buffer++ = y;
     *float_buffer++ = z;
@@ -630,6 +825,15 @@ PointCloud::addPointToHardwareBuffer(
 #endif
 
   internals.float_buffer = float_buffer;
+  internals.current_vertex_count += vertices_per_point;
+}
+
+PointCloud::RenderableInternals
+PointCloud::addPointToHardwareBuffer(
+  PointCloud::RenderableInternals internals,
+  std::vector<PointCloud::Point>::iterator point, uint32_t current_point)
+{
+  addPointToHardwareBuffer(internals, point, current_point, getVertices(), getVerticesPerPoint());
   return internals;
 }
 
@@ -639,6 +843,17 @@ void PointCloud::popPoints(uint32_t num_points)
 
   points_.erase(points_.begin(), points_.begin() + num_points);
   point_count_ -= num_points;
+
+  if (level_of_detail_) {
+    // The oldest points are spread over the buffers in level of detail order, so rebuild all
+    // buffers. This copies and re-sorts the whole cloud on every call; nothing in RViz pops
+    // points from a cloud with level of detail, which only PointCloudCommon enables.
+    V_Point points = getPoints();
+    points_.clear();
+    clear();
+    addPoints(points.begin(), points.end());
+    return;
+  }
 
   uint32_t vpp = getVerticesPerPoint();
   size_t popped_count = removePointsFromRenderables(num_points, vpp);
@@ -655,7 +870,19 @@ void PointCloud::popPoints(uint32_t num_points)
 
 std::vector<PointCloud::Point> PointCloud::getPoints()
 {
-  return points_;
+  V_Point points(points_.size());
+  for (size_t i = 0; i < points_.size(); ++i) {
+    points[i] = getPoint(static_cast<uint32_t>(i));
+  }
+  return points;
+}
+
+PointCloud::Point PointCloud::getPoint(uint32_t index) const
+{
+  Point point;
+  point.position = points_[index].position;
+  point.color.setAsRGBA(points_[index].color);
+  return point;
 }
 
 size_t PointCloud::removePointsFromRenderables(
@@ -686,14 +913,48 @@ void PointCloud::resetBoundingBoxForCurrentPoints()
 {
   bounding_box_.setNull();
   for (uint32_t i = 0; i < point_count_; ++i) {
-    Point & p = points_[i];
-    bounding_box_.merge(p.position);
+    if (isValidPoint(points_[i].position)) {
+      bounding_box_.merge(points_[i].position);
+    }
+  }
+}
+
+void PointCloud::setLevelOfDetail(bool enabled)
+{
+  if (enabled != level_of_detail_) {
+    level_of_detail_ = enabled;
+    regenerateAll();
+  }
+  if (!enabled) {
+    setPointBudget(std::numeric_limits<size_t>::max());
+  }
+}
+
+void PointCloud::setPointBudget(size_t max_points, const Ogre::Camera * camera)
+{
+  point_budget_camera_ = camera;
+  const double fraction = point_count_ > 0 && level_of_detail_ ?
+    std::min(1.0, static_cast<double>(max_points) / point_count_) : 1.0;
+  const uint32_t vertices_per_point = getVerticesPerPoint();
+  for (auto & renderable : renderables_) {
+    size_t limit = std::numeric_limits<size_t>::max();
+    if (fraction < 1.0) {
+      const size_t points = renderable->getRenderOperation()->vertexData->vertexCount /
+        vertices_per_point;
+      limit = static_cast<size_t>(std::ceil(fraction * points)) * vertices_per_point;
+    }
+    renderable->setVertexLimit(limit);
   }
 }
 
 void PointCloud::_notifyCurrentCamera(Ogre::Camera * camera)
 {
   Ogre::MovableObject::_notifyCurrentCamera(camera);
+  // The render queue is built and drawn for one camera at a time.
+  const bool budget_applies = !point_budget_camera_ || camera == point_budget_camera_;
+  for (auto & renderable : renderables_) {
+    renderable->setVertexLimitEnabled(budget_applies);
+  }
 }
 
 void PointCloud::_updateRenderQueue(Ogre::RenderQueue * queue)
@@ -737,9 +998,8 @@ PointCloudRenderablePtr PointCloud::createRenderable(
   rend->setCustomParameter(RVIZ_RENDERING_PICK_COLOR_PARAMETER, pick_col);
   rend->setCustomParameter(RVIZ_RENDERING_NORMAL_PARAMETER, Ogre::Vector4(common_direction_));
   rend->setCustomParameter(RVIZ_RENDERING_UP_PARAMETER, Ogre::Vector4(common_up_vector_));
-  if (getParentSceneNode()) {
-    getParentSceneNode()->attachObject(rend.get());
-  }
+  // Not attached to the scene node: _updateRenderQueue() queues the renderables, attaching them
+  // as well would draw them twice.
   renderables_.push_back(rend);
 
   return rend;

@@ -30,12 +30,21 @@
 
 #include <gtest/gtest.h>
 
+#include <algorithm>
 #include <memory>
 #include <vector>
+
+#include <QCoreApplication>  // NOLINT: cpplint is unable to handle the include order here
+
+#include <OgreRenderOperation.h>  // NOLINT: cpplint is unable to handle the include order here
+#include <OgreRoot.h>  // NOLINT: cpplint is unable to handle the include order here
+
+#include "rclcpp/clock.hpp"
 
 #include "rviz_common/display.hpp"
 #include "rviz_common/properties/enum_property.hpp"
 #include "rviz_rendering/custom_parameter_indices.hpp"
+#include "rviz_rendering/objects/point_cloud_renderable.hpp"
 
 #include "rviz_default_plugins/displays/pointcloud/point_cloud_common.hpp"
 
@@ -233,6 +242,165 @@ TEST_F(
 
   auto point_clouds = rviz_default_plugins::findAllPointClouds(scene_manager_->getRootSceneNode());
   ASSERT_THAT(point_clouds.size(), Eq(0u));
+}
+
+size_t drawnVertexCount(rviz_rendering::PointCloud * point_cloud)
+{
+  size_t count = 0;
+  for (const auto & renderable : point_cloud->getRenderables()) {
+    count += renderable->getRenderOperation()->vertexData->vertexCount;
+  }
+  return count;
+}
+
+TEST_F(PointCloudCommonTestFixture, changing_color_replaces_retained_points) {
+  point_cloud_common_->initialize(
+    context_.get(), scene_manager_->getRootSceneNode()->createChildSceneNode());
+  mockValidTransform();
+  parent_display_->findProperty("Color Transformer")->setValue("FlatColor");
+  parent_display_->findProperty("Color")->setValue(QColor(255, 0, 0));
+
+  point_cloud_common_->addMessage(
+    createPointCloud2WithPoints(std::vector<rviz_default_plugins::Point>{{1, 2, 3}, {4, 5, 6}}));
+  const auto zero = std::chrono::nanoseconds::zero();
+  point_cloud_common_->update(zero, zero);
+
+  for (const auto & color : {QColor(0, 255, 0), QColor(0, 0, 255), QColor(255, 0, 0)}) {
+    parent_display_->findProperty("Color")->setValue(color);
+    point_cloud_common_->update(zero, zero);
+    auto point_cloud = rviz_default_plugins::findOnePointCloud(scene_manager_->getRootSceneNode());
+    ASSERT_THAT(point_cloud, NotNull());
+    const auto points = point_cloud->getPoints();
+    ASSERT_THAT(points, SizeIs(2u));
+    EXPECT_THAT(points[0].position, Vector3Eq(Ogre::Vector3(1, 2, 3)));
+    EXPECT_THAT(points[1].position, Vector3Eq(Ogre::Vector3(4, 5, 6)));
+    EXPECT_THAT(
+      points[0].color,
+      ColourValueEq(Ogre::ColourValue(color.redF(), color.greenF(), color.blueF())));
+
+    // Selection and style changes regenerate the drawn geometry from the retained points.
+    point_cloud->setColorByIndex(true);
+    point_cloud->setColorByIndex(false);
+    EXPECT_THAT(drawnVertexCount(point_cloud), Eq(2u * point_cloud->getVerticesPerPoint()));
+  }
+}
+
+TEST_F(PointCloudCommonTestFixture, changing_color_keeps_each_decaying_cloud_separate) {
+  point_cloud_common_->initialize(
+    context_.get(), scene_manager_->getRootSceneNode()->createChildSceneNode());
+  mockValidTransform();
+  parent_display_->findProperty("Decay Time")->setValue(1000.0f);
+  parent_display_->findProperty("Color Transformer")->setValue("FlatColor");
+
+  const auto zero = std::chrono::nanoseconds::zero();
+  for (float x : {1.0f, 2.0f, 3.0f}) {
+    point_cloud_common_->addMessage(
+      createPointCloud2WithPoints(std::vector<rviz_default_plugins::Point>{{x, 0, 0}, {x, 1, 0}}));
+    point_cloud_common_->update(zero, zero);
+  }
+
+  const QColor color(0, 0, 255);
+  parent_display_->findProperty("Color")->setValue(color);
+  point_cloud_common_->update(zero, zero);
+
+  auto point_clouds = rviz_default_plugins::findAllPointClouds(scene_manager_->getRootSceneNode());
+  ASSERT_THAT(point_clouds, SizeIs(3u));
+  std::vector<float> xs;
+  for (auto * point_cloud : point_clouds) {
+    const auto points = point_cloud->getPoints();
+    ASSERT_THAT(points, SizeIs(2u));
+    EXPECT_THAT(points[1].position.x, Eq(points[0].position.x));
+    EXPECT_THAT(
+      points[1].color,
+      ColourValueEq(Ogre::ColourValue(color.redF(), color.greenF(), color.blueF())));
+    xs.push_back(points[0].position.x);
+  }
+  std::sort(xs.begin(), xs.end());
+  EXPECT_THAT(xs, ElementsAre(1.0f, 2.0f, 3.0f));
+}
+
+QString pointsStatus(rviz_common::Display * display)
+{
+  // Display::setStatus() is queued.
+  QCoreApplication::sendPostedEvents();
+  auto status_list = display->childAt(0);
+  if (!status_list || !status_list->getName().startsWith("Status")) {
+    return {};
+  }
+  for (int i = 0; i < status_list->numChildren(); ++i) {
+    if (status_list->childAt(i)->getName() == "Points") {
+      return status_list->childAt(i)->getValue().toString();
+    }
+  }
+  return {};
+}
+
+TEST_F(PointCloudCommonTestFixture, status_counts_the_points_of_all_displayed_clouds) {
+  point_cloud_common_->initialize(
+    context_.get(), scene_manager_->getRootSceneNode()->createChildSceneNode());
+  mockValidTransform();
+  parent_display_->findProperty("Decay Time")->setValue(1000.0f);
+
+  const auto zero = std::chrono::nanoseconds::zero();
+  point_cloud_common_->addMessage(
+    createPointCloud2WithPoints(std::vector<rviz_default_plugins::Point>{{1, 2, 3}, {4, 5, 6}}));
+  point_cloud_common_->update(zero, zero);
+  point_cloud_common_->addMessage(
+    createPointCloud2WithPoints(
+      std::vector<rviz_default_plugins::Point>{{1, 0, 0}, {2, 0, 0}, {3, 0, 0}}));
+  point_cloud_common_->update(zero, zero);
+
+  EXPECT_THAT(pointsStatus(parent_display_.get()), Eq("Showing [5] points from [2] messages"));
+
+  // Retransforming refills the clouds from the messages.
+  parent_display_->findProperty("Color Transformer")->setValue("FlatColor");
+  point_cloud_common_->update(zero, zero);
+
+  EXPECT_THAT(pointsStatus(parent_display_.get()), Eq("Showing [5] points from [2] messages"));
+  EXPECT_THAT(
+    rviz_default_plugins::findAllPointClouds(scene_manager_->getRootSceneNode()), SizeIs(2u));
+}
+
+size_t limitedVertexCount(rviz_rendering::PointCloud * point_cloud)
+{
+  size_t count = 0;
+  for (const auto & renderable : point_cloud->getRenderables()) {
+    Ogre::RenderOperation op;
+    renderable->getRenderOperation(op);
+    count += op.vertexData->vertexCount;
+  }
+  return count;
+}
+
+TEST_F(PointCloudCommonTestFixture, level_of_detail_budget_is_dropped_when_no_view_has_a_camera) {
+  point_cloud_common_->initialize(
+    context_.get(), scene_manager_->getRootSceneNode()->createChildSceneNode());
+  mockValidTransform();
+  EXPECT_CALL(*context_, getViewManager()).WillRepeatedly(Return(nullptr));
+  parent_display_->findProperty("Style")->setValue("Points");
+  parent_display_->findProperty("Max Points Per Pixel")->setValue(1.0f);
+
+  std::vector<rviz_default_plugins::Point> points;
+  for (int i = 0; i < 1000; ++i) {
+    points.push_back({static_cast<float>(i), 0, 0});
+  }
+  point_cloud_common_->addMessage(createPointCloud2WithPoints(points));
+  const auto zero = std::chrono::nanoseconds::zero();
+  point_cloud_common_->update(zero, zero);
+  auto point_cloud = rviz_default_plugins::findOnePointCloud(scene_manager_->getRootSceneNode());
+  ASSERT_THAT(point_cloud, NotNull());
+
+  // A budget left over from a camera that is gone.
+  auto camera = scene_manager_->createCamera("level_of_detail_test_camera");
+  point_cloud->setPointBudget(100, camera);
+  point_cloud->_notifyCurrentCamera(camera);
+  ASSERT_THAT(limitedVertexCount(point_cloud), Lt(1000u));
+
+  // The budget is computed when a frame starts, after the view was updated.
+  Ogre::Root::getSingletonPtr()->_fireFrameStarted();
+
+  EXPECT_THAT(limitedVertexCount(point_cloud), Eq(1000u));
+  scene_manager_->destroyCamera(camera);
 }
 
 int main(int argc, char ** argv)

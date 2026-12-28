@@ -2,6 +2,92 @@
 Changelog for package rviz_rendering
 ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
 
+17.2.0 (2026-12-23)
+-------------------
+* Add level of detail for large point clouds (`#1906 <https://github.com/ros2/rviz/issues/1906>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Hide covariance shapes for zero covariance (`#1899 <https://github.com/ros2/rviz/issues/1899>`_)
+  * Hide covariance shapes for zero covariance
+  * Use Eigen isZero instead of custom helper
+  ---------
+* Fix render surface size on scaled displays (`#1870 <https://github.com/ros2/rviz/issues/1870>`_)
+  Co-authored-by: John Cameron Furey <jcameronfurey@gmail.com>
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+* Use Qt macro (`#1337 <https://github.com/ros2/rviz/issues/1337>`_)
+* Contributors: Akhmad, Masayoshi Dohi, Yurii Fito, taeraemon
+
+17.1.0 (2026-12-11)
+-------------------
+* Fix MeshShape::clear() crash on an already-removed mesh (`#1966 <https://github.com/ros2/rviz/issues/1966>`_)
+  VisualizationFrame::reset() calls Ogre::MeshManager::removeAll() before
+  resetting the displays. A MeshShape that outlives that (e.g. MoveIt's
+  attached-body shapes) then calls MeshManager::remove() by name on a mesh
+  the manager no longer knows, which throws. Because clear() runs from
+  ~MeshShape(), the exception terminates rviz:
+  RuntimeAssertionException: attempting to remove unknown resource:
+  ConvertedMeshShape@N in group General
+  Only remove the mesh if it is still the one registered under its name
+  and group.
+  Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+* Store point cloud colours packed like the hardware buffers (`#1905 <https://github.com/ros2/rviz/issues/1905>`_)
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Release transformed points once they are in the point cloud (`#1904 <https://github.com/ros2/rviz/issues/1904>`_)
+  CloudInfo::transformed_points\_ and the rviz_rendering::PointCloud built
+  from it held the same points, so every displayed point was kept in RAM
+  twice (28 bytes each), on top of the message.
+  Free transformed_points\_ right after the cloud is built, and read
+  positions for selection and the point count for the status from the
+  cloud instead (new PointCloud::getPoint() and getNumPoints()). With 1000
+  accumulated KITTI scans (121M points) resident memory went from 27.4 to
+  25.3 GiB.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Share materials between point clouds (`#1903 <https://github.com/ros2/rviz/issues/1903>`_)
+  Every PointCloud cloned six materials (one per style), only so that
+  setAlpha() could switch their blending mode per cloud. Everything else
+  that differs between clouds (size, alpha, highlight, pick colour) is
+  already passed per renderable as custom parameters.
+  Keep one shared clone per style and blending mode instead. Creating a
+  cloud no longer clones and loads six materials, and Ogre can render
+  renderables of many clouds in one pass instead of switching material for
+  every cloud. With 4541 small accumulated clouds (KITTI 00, every 100th
+  point) the median frame time went from 27.3 to 12.6 ms, and resident
+  memory from 1032 to 785 MiB.
+  Co-authored-by: Claude Opus 5.5 <noreply@anthropic.com>
+  Co-authored-by: Alejandro Hernandez Cordero <ahcorde@gmail.com>
+* Contributors: Eric Su, taeraemon
+
+17.0.0 (2026-11-24)
+-------------------
+* Do not attach point cloud renderables to the scene node (`#1902 <https://github.com/ros2/rviz/issues/1902>`_)
+* Expand point cloud billboards and boxes with geometry shaders (`#1901 <https://github.com/ros2/rviz/issues/1901>`_)
+* Support embedded meshes in MESH_RESOURCE markers (`#1900 <https://github.com/ros2/rviz/issues/1900>`_)
+* addPoints(vector&&) overload (`#1863 <https://github.com/ros2/rviz/issues/1863>`_)
+* Fix index buffer overflow for meshes with more than 65535 faces and 16 bit indices (`#1914 <https://github.com/ros2/rviz/issues/1914>`_)
+* Contributors: Akhmad, Alejandro Hernández Cordero, LucaKro, taeraemon
+
+16.0.4 (2026-10-09)
+-------------------
+* Avoid repeated Ogre resizes on macOS expose events (`#1893 <https://github.com/ros2/rviz/issues/1893>`_)
+* Reduce point cloud upload overhead (`#1883 <https://github.com/ros2/rviz/issues/1883>`_)
+* Remove old CMake export calls (`#1889 <https://github.com/ros2/rviz/issues/1889>`_)
+* Minor fixes (`#1864 <https://github.com/ros2/rviz/issues/1864>`_)
+* Minor cleanups (`#1848 <https://github.com/ros2/rviz/issues/1848>`_)
+* Contributors: Alejandro Hernández Cordero, John Cameron Furey, Maurice Alexander Purnawan, Tanish Jain
+
+16.0.3 (2026-09-02)
+-------------------
+* Removed Qt5 dependency (`#1847 <https://github.com/ros2/rviz/issues/1847>`_)
+* Fix memory leaks related to OdometryDisplay (`#1833 <https://github.com/ros2/rviz/issues/1833>`_)
+* Cleanup headers (`#1829 <https://github.com/ros2/rviz/issues/1829>`_)
+* Optimize ogre headers (`#1823 <https://github.com/ros2/rviz/issues/1823>`_)
+* splitStringIntoTrimmedItems Function Handling Carriage Return and Form Feed Characters (`#1709 <https://github.com/ros2/rviz/issues/1709>`_)
+* Moved implementation to cpp (`#1798 <https://github.com/ros2/rviz/issues/1798>`_)
+* Support per-vertex mesh colors in the assimp loader (`#1811 <https://github.com/ros2/rviz/issues/1811>`_)
+* Contributors: Alejandro Hernández Cordero, Iori Yanokura, Paul Erik Frivold
+
 16.0.2 (2026-07-14)
 -------------------
 * use C++ 20 in default. (`#1810 <https://github.com/ros2/rviz/issues/1810>`_)

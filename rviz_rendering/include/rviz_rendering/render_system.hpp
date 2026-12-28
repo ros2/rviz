@@ -67,6 +67,15 @@ public:
   RenderSystem *
   get();
 
+  /// Create an Ogre render window bound to an existing native window.
+  /**
+   * \param width surface width in device pixels, not logical pixels
+   * \param height surface height in device pixels, not logical pixels
+   * \param pixel_ratio display scale factor, forwarded to Ogre as
+   *   "contentScalingFactor"; Ogre documents it as iOS/Android specific and the
+   *   desktop GL render systems ignore it, so the caller is responsible for
+   *   supplying already-scaled dimensions
+   */
   Ogre::RenderWindow *
   makeRenderWindow(
     WindowIDType window_id,
@@ -87,19 +96,23 @@ public:
   prepareOverlays(Ogre::SceneManager * scene_manager);
 
   /// return OpenGl Version as integer, e.g. 320 for OpenGl 3.20
+  [[deprecated("The OpenGL version is no longer used by RViz")]]
   int
   getGlVersion();
 
   /// return GLSL Version as integer, e.g. 150 for GLSL 1.50
+  [[deprecated("The GLSL version is no longer used by RViz")]]
   int
   getGlslVersion();
 
   /// Disables the use of Anti Aliasing
+  [[deprecated("This function will be removed")]]
   static
   void
   disableAntiAliasing();
 
   /// Force to use the provided OpenGL version on startup
+  [[deprecated("The OpenGL version is no longer used by RViz")]]
   static
   void
   forceGlVersion(int version);
