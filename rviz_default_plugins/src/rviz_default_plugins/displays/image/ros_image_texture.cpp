@@ -463,11 +463,8 @@ void ROSImageTexture::ensureTexture(uint32_t width, uint32_t height, Ogre::Pixel
       texture_name_, "rviz_rendering",
       Ogre::TEX_TYPE_2D, width, height, num_mips, pixel_format, usage);
   } else {
-    // freeInternalResources(), not unload(): unload() is a no-op while the
-    // LoadingState is UNLOADED (manually created textures are never load()-ed),
-    // so createInternalResources() below would short-circuit and silently
-    // skip rebuilding the GL texture.
-    texture_->freeInternalResources();
+    // Free the GL texture, so that createInternalResources() below creates a new one.
+    texture_->unload();
     texture_->setTextureType(Ogre::TEX_TYPE_2D);
     texture_->setWidth(width);
     texture_->setHeight(height);
