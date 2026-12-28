@@ -132,7 +132,8 @@ private:
   /// Widen the element at `elem_idx` to the miter width of the corner formed
   /// with its immediate neighbours, so adjacent billboard quads still meet
   /// without leaving a gap at sharp turns.
-  void applyMiterWidthAt(std::size_t chain_idx, std::size_t elem_idx);
+  void applyMiterWidthAt(
+    Ogre::BillboardChain * chain, std::size_t chain_idx, std::size_t elem_idx);
 
   Ogre::SceneNode * scene_node_;
 
