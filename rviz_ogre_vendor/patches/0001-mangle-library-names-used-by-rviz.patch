@@ -1,0 +1,58 @@
+diff --git a/CMakeLists.txt b/CMakeLists.txt
+index 5e0e486..4b8e701 100644
+--- a/CMakeLists.txt
++++ b/CMakeLists.txt
+@@ -408,6 +408,8 @@ if (MSVC OR CMAKE_GENERATOR MATCHES Xcode)
+ 	option(OGRE_PROJECT_FOLDERS "Organize project into project folders." TRUE)
+ endif ()
+ 
++option(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ "If enabled, append a unique name to OgreMain, OgreOverlay and OgreRTShaderSystem." FALSE)
++
+ # hide advanced options
+ mark_as_advanced(
+   OGRE_BUILD_RTSHADERSYSTEM_CORE_SHADERS
+diff --git a/Components/Overlay/CMakeLists.txt b/Components/Overlay/CMakeLists.txt
+index 14cbe73..ec68ad1 100644
+--- a/Components/Overlay/CMakeLists.txt
++++ b/Components/Overlay/CMakeLists.txt
+@@ -104,6 +104,10 @@ generate_export_header(OgreOverlay
+ ogre_config_framework(OgreOverlay)
+ ogre_config_component(OgreOverlay)
+ 
++if(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ)
++  set_target_properties(OgreOverlay PROPERTIES OUTPUT_NAME OgreOverlay_rviz)
++endif()
++
+ install(FILES ${HEADER_FILES}
+   DESTINATION include/OGRE/Overlay
+ )
+diff --git a/Components/RTShaderSystem/CMakeLists.txt b/Components/RTShaderSystem/CMakeLists.txt
+index 2864a99..d1e24f6 100644
+--- a/Components/RTShaderSystem/CMakeLists.txt
++++ b/Components/RTShaderSystem/CMakeLists.txt
+@@ -35,6 +35,10 @@ generate_export_header(OgreRTShaderSystem
+ ogre_config_framework(OgreRTShaderSystem)
+ ogre_config_component(OgreRTShaderSystem)
+ 
++if(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ)
++  set_target_properties(OgreRTShaderSystem PROPERTIES OUTPUT_NAME OgreRTShaderSystem_rviz)
++endif()
++
+ install(FILES ${HEADER_FILES}
+   DESTINATION include/OGRE/RTShaderSystem
+ )
+\ No newline at end of file
+diff --git a/OgreMain/CMakeLists.txt b/OgreMain/CMakeLists.txt
+index 7b9ba97..a28c87d 100644
+--- a/OgreMain/CMakeLists.txt
++++ b/OgreMain/CMakeLists.txt
+@@ -216,6 +216,9 @@ if (APPLE)
+     set_target_properties(OgreMain PROPERTIES	OUTPUT_NAME Ogre)
+   endif()
+ endif ()
++if(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ)
++  set_target_properties(OgreMain PROPERTIES OUTPUT_NAME OgreMain_rviz)
++endif()
+ target_link_libraries(OgreMain PUBLIC ${PLATFORM_LIBS} PRIVATE ${LIBRARIES} ${CMAKE_DL_LIBS})
+ 
+ if(ANDROID)
