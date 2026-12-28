@@ -43,7 +43,19 @@ if(APPLE)
   list(APPEND OGRE_CMAKE_ARGS -DCMAKE_OSX_ARCHITECTURES=arm64;x86_64)
 endif()
 
+# Use an installed Ogre if it is recent enough. It can't be used if the library names have to be
+# mangled, and AMENT_VENDOR_POLICY=FORCE_BUILD_VENDOR always builds the vendored copy.
+set(OGRE_SATISFIED FALSE)
+if(NOT RVIZ_OGRE_VENDOR_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ)
+  find_package(OGRE 14.6 QUIET COMPONENTS Overlay RTShaderSystem)
+  # Check the parts that are optional in Ogre's build but needed by RViz
+  if(OGRE_FOUND AND OGRE_RenderSystem_GL_FOUND AND OGRE_Codec_STBI_FOUND)
+    set(OGRE_SATISFIED TRUE)
+  endif()
+endif()
+
 ament_vendor(ogre_vendor
+  SATISFIED ${OGRE_SATISFIED}
   VCS_URL https://github.com/OGRECave/ogre.git
   VCS_VERSION v14.6.3
   CMAKE_ARGS
@@ -72,6 +84,13 @@ ament_vendor(ogre_vendor
     ${OGRE_CMAKE_ARGS}
   PATCHES patches
 )
+
+# Tells rviz_ogre_vendor-extras.cmake which Ogre to find
+if(TARGET ogre_vendor)
+  set(RVIZ_OGRE_VENDOR_IS_VENDORED TRUE)
+else()
+  set(RVIZ_OGRE_VENDOR_IS_VENDORED FALSE)
+endif()
 
 if(BUILD_TESTING)
   find_package(ament_lint_auto REQUIRED)
