@@ -4,7 +4,7 @@ project(rviz_ogre_vendor)
 find_package(ament_cmake REQUIRED)
 find_package(ament_cmake_vendor_package REQUIRED)
 
-option(RVIZ_OGRE_VENDOR_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ "If enabled, append a unique name to OgreMain, OgreOverlay and OgreRTShaderSystem." FALSE)
+option(RVIZ_OGRE_VENDOR_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ "If enabled, append a unique name to OgreMain and OgreOverlay." FALSE)
 
 set(OGRE_CXX_FLAGS ${CMAKE_CXX_FLAGS})
 if(MSVC)
@@ -47,7 +47,7 @@ endif()
 # mangled, and AMENT_VENDOR_POLICY=FORCE_BUILD_VENDOR always builds the vendored copy.
 set(OGRE_SATISFIED FALSE)
 if(NOT RVIZ_OGRE_VENDOR_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ)
-  find_package(OGRE 14.6 QUIET COMPONENTS Overlay RTShaderSystem)
+  find_package(OGRE 14.6 QUIET COMPONENTS Overlay)
   # Check the parts that are optional in Ogre's build but needed by RViz
   if(OGRE_FOUND AND OGRE_RenderSystem_GL_FOUND AND OGRE_Codec_STBI_FOUND)
     set(OGRE_SATISFIED TRUE)

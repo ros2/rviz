@@ -70,11 +70,6 @@ BillboardLine::BillboardLine(Ogre::SceneManager * scene_manager, Ogre::SceneNode
   static int count = 0;
   std::string material_name = "BillboardLineMaterial" + std::to_string(count++);
   material_ = MaterialManager::createMaterialWithNoLighting(material_name);
-  // Colour is supplied per-vertex on each BillboardChain element; tell the
-  // pass (and the RTShaderSystem-generated shader) to read the diffuse
-  // channel from the vertex stream so those colours actually reach the
-  // fragment output.
-  material_->getTechnique(0)->getPass(0)->setVertexColourTracking(Ogre::TVC_DIFFUSE);
 
   setNumLines(num_lines_);
   setMaxPointsPerLine(max_points_per_line_);

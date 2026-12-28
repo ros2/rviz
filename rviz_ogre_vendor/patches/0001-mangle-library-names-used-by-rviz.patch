@@ -6,7 +6,7 @@ index 5e0e486..4b8e701 100644
  	option(OGRE_PROJECT_FOLDERS "Organize project into project folders." TRUE)
  endif ()
  
-+option(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ "If enabled, append a unique name to OgreMain, OgreOverlay and OgreRTShaderSystem." FALSE)
++option(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ "If enabled, append a unique name to OgreMain and OgreOverlay." FALSE)
 +
  # hide advanced options
  mark_as_advanced(
@@ -26,22 +26,6 @@ index 14cbe73..ec68ad1 100644
  install(FILES ${HEADER_FILES}
    DESTINATION include/OGRE/Overlay
  )
-diff --git a/Components/RTShaderSystem/CMakeLists.txt b/Components/RTShaderSystem/CMakeLists.txt
-index 2864a99..d1e24f6 100644
---- a/Components/RTShaderSystem/CMakeLists.txt
-+++ b/Components/RTShaderSystem/CMakeLists.txt
-@@ -35,6 +35,10 @@ generate_export_header(OgreRTShaderSystem
- ogre_config_framework(OgreRTShaderSystem)
- ogre_config_component(OgreRTShaderSystem)
- 
-+if(OGRE_MANGLE_NAME_OF_LIBRARIES_USED_BY_RVIZ)
-+  set_target_properties(OgreRTShaderSystem PROPERTIES OUTPUT_NAME OgreRTShaderSystem_rviz)
-+endif()
-+
- install(FILES ${HEADER_FILES}
-   DESTINATION include/OGRE/RTShaderSystem
- )
-\ No newline at end of file
 diff --git a/OgreMain/CMakeLists.txt b/OgreMain/CMakeLists.txt
 index 7b9ba97..a28c87d 100644
 --- a/OgreMain/CMakeLists.txt

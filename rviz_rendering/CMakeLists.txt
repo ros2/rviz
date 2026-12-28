@@ -111,7 +111,6 @@ target_link_libraries(rviz_rendering PUBLIC
   Qt6::Widgets
   rviz_ogre_vendor::OgreMain
   rviz_ogre_vendor::OgreOverlay
-  rviz_ogre_vendor::OgreRTShaderSystem
 )
 if(TARGET Eigen3::Eigen)
   # TODO(sloretz) require target to exist when https://github.com/ros2/choco-packages/issues/19 is addressed
@@ -135,19 +134,18 @@ target_include_directories(rviz_rendering
 # which is appropriate when building the dll but not consuming it.
 target_compile_definitions(rviz_rendering PRIVATE "RVIZ_RENDERING_BUILDING_LIBRARY")
 
-# Where Ogre keeps its plugins and media differs between platforms and Ogre versions, so take the
-# directories from its CMake config. Below the prefix of rviz_ogre_vendor they are stored relative
-# to it, so that the installation stays relocatable.
+# The directory of Ogre's plugins depends on the platform, and on whether Ogre is vendored, so take
+# it from Ogre's CMake config. Below the prefix of rviz_ogre_vendor it is stored relative to that
+# prefix, so that the installation stays relocatable.
 get_filename_component(_ogre_vendor_prefix "${rviz_ogre_vendor_DIR}/../../.." REALPATH)
-foreach(_dir OGRE_PLUGIN_DIR OGRE_MEDIA_DIR)
-  get_filename_component(_path "${${_dir}}" REALPATH)
-  file(RELATIVE_PATH _relative_path "${_ogre_vendor_prefix}" "${_path}")
-  if(NOT _relative_path MATCHES "^\\.\\." AND NOT IS_ABSOLUTE "${_relative_path}")
-    set(_path "${_relative_path}")
-  endif()
-  set_property(SOURCE src/rviz_rendering/render_system.cpp APPEND PROPERTY
-    COMPILE_DEFINITIONS "RVIZ_RENDERING_${_dir}=\"${_path}\"")
-endforeach()
+get_filename_component(_ogre_plugin_dir "${OGRE_PLUGIN_DIR}" REALPATH)
+file(RELATIVE_PATH _relative_ogre_plugin_dir "${_ogre_vendor_prefix}" "${_ogre_plugin_dir}")
+if(NOT _relative_ogre_plugin_dir MATCHES "^\\.\\." AND
+  NOT IS_ABSOLUTE "${_relative_ogre_plugin_dir}")
+  set(_ogre_plugin_dir "${_relative_ogre_plugin_dir}")
+endif()
+set_property(SOURCE src/rviz_rendering/render_system.cpp APPEND PROPERTY
+  COMPILE_DEFINITIONS "RVIZ_RENDERING_OGRE_PLUGIN_DIR=\"${_ogre_plugin_dir}\"")
 
 ament_export_dependencies(
   ament_cmake_ros_core
