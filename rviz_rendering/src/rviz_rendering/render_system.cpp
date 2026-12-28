@@ -54,6 +54,9 @@
 #include "rviz_rendering/logging.hpp"
 #include "rviz_rendering/resource_config.hpp"
 
+#ifdef __APPLE__
+#include "dummy_window_osx.hpp"
+#endif
 #include "string_helper.hpp"
 
 namespace rviz_rendering
@@ -107,6 +110,11 @@ void RenderSystem::Destroy()
     XDestroyWindow(x11Display, this->dummy_window_id_);
     XCloseDisplay(x11Display);
     this->dummyDisplay = nullptr;
+  }
+#elif defined(__APPLE__)
+  if (this->dummy_window_id_) {
+    destroyDummyWindow(reinterpret_cast<void *>(this->dummy_window_id_));
+    this->dummy_window_id_ = 0;
   }
 #endif
   instance_ = 0;
@@ -284,6 +292,8 @@ RenderSystem::setupDummyWindowId()
   // Ensure the server has processed the window creation before Ogre
   // (on a separate display connection) queries the window.
   XSync(x11Display, False);
+#elif defined(__APPLE__)
+  this->dummy_window_id_ = reinterpret_cast<WindowIDType>(createDummyWindow());
 #endif
 }
 

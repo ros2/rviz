@@ -98,6 +98,14 @@ add_library(rviz_rendering SHARED
   src/rviz_rendering/objects/wrench_visual.cpp
 )
 
+if(APPLE)
+  enable_language(OBJCXX)
+  target_sources(rviz_rendering PRIVATE src/rviz_rendering/dummy_window_osx.mm)
+  set_source_files_properties(src/rviz_rendering/dummy_window_osx.mm PROPERTIES
+    COMPILE_OPTIONS "-fno-objc-arc")
+  target_link_libraries(rviz_rendering PRIVATE "-framework Cocoa")
+endif()
+
 target_link_libraries(rviz_rendering PUBLIC
   ament_cmake_ros_core::ament_ros_defaults
   Qt6::Widgets
