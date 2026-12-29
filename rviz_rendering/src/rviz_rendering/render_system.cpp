@@ -256,7 +256,6 @@ RenderSystem::detectGlVersion()
     gl_version_ = major * 100 + minor * 10;
   }
 
-
   switch (gl_version_) {
     case 200:
       glsl_version_ = 110;

@@ -202,7 +202,8 @@ void BillboardLine::addPoint(const Ogre::Vector3 & point, const Ogre::ColourValu
   chain->addChainElement(chain_idx, e);
 
   // Adding this point promotes the previously-last element to a middle
-  // element. The chain starts with the element added last, so that is element 1. BillboardChain computes its tangent as (next - prev), so the
+  // element, which is element 1 because the chain starts with the element
+  // added last. BillboardChain computes its tangent as (next - prev), so the
   // quad width at a sharp turn projects only width*cos(theta/2) along each
   // outgoing segment, which leaves a visible gap where the neighbouring
   // quads meet. Widen the corner element by the miter factor (1/cos(theta/2))
