@@ -354,8 +354,13 @@ private:
     std::string ns = "test_ns";
     int id = 0;
 
+    // The display only queues 5 messages, so don't send all 6 markers at once.
+    send_sphere_ = !send_sphere_;
     auto sphere_marker = createSphereMarker(header, ns, ++id);
-    publisher_->publish(sphere_marker);
+    if (send_sphere_) {
+      publisher_->publish(sphere_marker);
+      return;
+    }
 
     auto line_strip_marker = createLineStripMarker(header, ns, ++id);
     publisher_->publish(line_strip_marker);
@@ -373,6 +378,7 @@ private:
     publisher_->publish(triangle_list_marker);
   }
 
+  bool send_sphere_ = false;
   rclcpp::TimerBase::SharedPtr timer_;
   rclcpp::Publisher<visualization_msgs::msg::Marker>::SharedPtr publisher_;
 };
