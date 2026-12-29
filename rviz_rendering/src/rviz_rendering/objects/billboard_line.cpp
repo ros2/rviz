@@ -39,7 +39,9 @@
 #include <OgreMaterialManager.h>
 #include <OgreTechnique.h>
 
+#include <cmath>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
