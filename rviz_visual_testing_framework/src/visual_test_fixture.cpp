@@ -206,7 +206,9 @@ void VisualTestFixture::addDisplayHelper(std::shared_ptr<BasePageObject> page_ob
 
 void VisualTestFixture::startApplication()
 {
-  executor_->queueAction([] {qapp_->quit();});
+  // Not quit(), which closes all windows with Qt 6. They are still needed by the next test, and on
+  // macOS Ogre crashes if it renders into a window which has just been closed.
+  executor_->queueAction([] {QCoreApplication::exit();});
   qapp_->exec();
 }
 
