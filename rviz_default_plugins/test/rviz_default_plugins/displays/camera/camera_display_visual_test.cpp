@@ -64,11 +64,6 @@ TEST_F(VisualTestFixture, test_camera_display_with_published_image) {
   };
   auto cam_publisher = std::make_unique<VisualTestPublisher>(publishers);
 
-  // Ogre 14.5's RTShaderSystem-generated shaders produce slightly different
-  // per-pixel values than Ogre 1.12's fixed-function path the reference was
-  // captured against, so allow a small amount of per-pixel drift here.
-  setTesterThreshold(0.02);
-
   setCamPose(Ogre::Vector3(0, 0, 16));
   setCamLookAt(Ogre::Vector3(0, 0, 0));
 
