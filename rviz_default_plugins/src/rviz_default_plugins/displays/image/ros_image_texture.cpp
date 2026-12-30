@@ -31,9 +31,11 @@
 #include "rviz_default_plugins/displays/image/ros_image_texture.hpp"
 
 #include <algorithm>
+#include <cmath>
 #include <deque>
 #include <limits>
 #include <map>
+#include <type_traits>
 #include <memory>
 #include <mutex>
 #include <sstream>
@@ -501,10 +503,22 @@ ROSImageTexture::getMinimalAndMaximalValueToNormalize(
     T t_min = std::numeric_limits<T>::max();
     T t_max = std::numeric_limits<T>::lowest();
     const T * input_ptr = data_ptr;
-    for (size_t i = 0; i < num_elements; ++i) {
+    for (size_t i = 0; i < num_elements; ++i, ++input_ptr) {
+      // REP 117: +-Inf means out of range and NaN means invalid. A single one of them must not
+      // decide the range, otherwise the whole image turns black.
+      if constexpr (std::is_floating_point_v<T>) {
+        if (!std::isfinite(*input_ptr)) {
+          continue;
+        }
+      }
       t_min = std::min(t_min, *input_ptr);
       t_max = std::max(t_max, *input_ptr);
-      input_ptr++;
+    }
+    if (t_min > t_max) {
+      // No finite value at all: show black, and keep this frame out of the median history.
+      min_value = 0.0;
+      max_value = 0.0;
+      return;
     }
     min_value = static_cast<double>(t_min);
     max_value = static_cast<double>(t_max);
@@ -548,6 +562,9 @@ ROSImageTexture::convertTo8bit(const uint8_t * data_ptr, size_t data_size_in_byt
 
     for (size_t i = 0; i < new_size_in_bytes; ++i, ++output_ptr, ++input_ptr) {
       double val = (static_cast<double>(*input_ptr) - min_value) / range;
+      if (std::isnan(val)) {
+        continue;  // stays black, converting NaN to an integer is undefined
+      }
       val = std::clamp(val, 0.0, 1.0);
       *output_ptr = static_cast<uint8_t>(val * 255u);
     }
