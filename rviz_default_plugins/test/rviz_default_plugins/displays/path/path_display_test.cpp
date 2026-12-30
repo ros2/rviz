@@ -121,6 +121,106 @@ nav_msgs::msg::Path::ConstSharedPtr createPathMessage()
   return message;
 }
 
+namespace
+{
+geometry_msgs::msg::TransformStamped createEcefToEnuTransform()
+{
+  geometry_msgs::msg::TransformStamped transform;
+
+  transform.transform.translation.x = 1.1641532182693481e-10;
+  transform.transform.translation.y = 21056.147512342082;
+  transform.transform.translation.z = -6365868.907863072;
+  transform.transform.rotation.x = -0.20915804895646994;
+  transform.transform.rotation.y = -0.2698286742767947;
+  transform.transform.rotation.z = -0.7428707201658942;
+  transform.transform.rotation.w = 0.5758372080848514;
+
+  return transform;
+}
+
+geometry_msgs::msg::Point localEnuPointToEcef(double east, double north, double up)
+{
+  constexpr double origin_x = 3972086.1967545976;
+  constexpr double origin_y = 1022652.1455701572;
+  constexpr double origin_z = 4868412.8982819645;
+  constexpr double east_x = -0.24932884068353325;
+  constexpr double east_y = 0.9684188810651129;
+  constexpr double east_z = 0.0;
+  constexpr double north_x = -0.7426715248081321;
+  constexpr double north_y = -0.19120799264614233;
+  constexpr double north_z = 0.6417776170819584;
+  constexpr double up_x = 0.6215095618271446;
+  constexpr double up_y = 0.1600136692436852;
+  constexpr double up_z = 0.7668907941895008;
+
+  geometry_msgs::msg::Point point;
+  point.x = origin_x + east * east_x + north * north_x + up * up_x;
+  point.y = origin_y + east * east_y + north * north_y + up * up_y;
+  point.z = origin_z + east * east_z + north * north_z + up * up_z;
+
+  return point;
+}
+
+nav_msgs::msg::Path::ConstSharedPtr createEcefPathMessage(bool rotated_poses = false)
+{
+  auto message = std::make_shared<nav_msgs::msg::Path>();
+  message->header.frame_id = "ecef";
+  message->header.stamp = rclcpp::Clock().now();
+
+  const double local_enu_points[][3] = {
+    {7.0, -8.0, 0.0},
+    {10.0, 10.0, 0.0},
+    {-10.0, -14.0, 0.0},
+  };
+
+  for (const auto & local_point : local_enu_points) {
+    geometry_msgs::msg::PoseStamped pose;
+    pose.header = message->header;
+    pose.pose.position = localEnuPointToEcef(
+      local_point[0], local_point[1], local_point[2]);
+    pose.pose.orientation.w = rotated_poses ? 0.7071067811865476 : 1.0;
+    pose.pose.orientation.z = rotated_poses ? 0.7071067811865476 : 0.0;
+    message->poses.push_back(pose);
+  }
+
+  return message;
+}
+
+void mockEcefTransformExpectation(MockFrameManager & frame_manager, int expected_calls = 1)
+{
+  const auto transform = createEcefToEnuTransform();
+  EXPECT_CALL(
+    frame_manager,
+    getTransform(
+      An<const std::string &>(),
+      A<rclcpp::Time>(),
+      A<geometry_msgs::msg::TransformStamped &>()))
+  .Times(expected_calls)
+  .WillRepeatedly(
+    DoAll(
+      SetArgReferee<2>(transform),
+      Return(true)));
+}
+
+Ogre::Quaternion expectedFrameOrientation()
+{
+  return Ogre::Quaternion(
+    0.5758372080848514f,
+    -0.20915804895646994f,
+    -0.2698286742767947f,
+    -0.7428707201658942f);
+}
+
+Ogre::Quaternion expectedComposedOrientation()
+{
+  return Ogre::Quaternion(
+    0.9324673184705652f,
+    -0.3386947600965654f,
+    -0.042900610582829894f,
+    -0.1181105290779105f);
+}
+}  // namespace
+
 TEST_F(PathTestFixture, processMessage_adds_nothing_to_scene_if_invalid_transformation) {
   EXPECT_CALL(
     *frame_manager_,
@@ -134,6 +234,81 @@ TEST_F(PathTestFixture, processMessage_adds_nothing_to_scene_if_invalid_transfor
 
   auto object = rviz_default_plugins::findOneManualObject(scene_manager_->getRootSceneNode());
   EXPECT_THAT(object->getSections().size(), Eq(0u));
+}
+
+TEST_F(PathTestFixture, processMessage_transforms_ecef_path_in_double_precision) {
+  mockEcefTransformExpectation(*frame_manager_);
+
+  path_display_->processMessage(createEcefPathMessage());
+
+  auto object = rviz_default_plugins::findOneManualObject(scene_manager_->getRootSceneNode());
+  ASSERT_TRUE(object);
+  EXPECT_THAT(object->getSections()[0]->getRenderOperation()->vertexData->vertexCount, Eq(3u));
+  EXPECT_THAT(object->getBoundingBox().getMinimum(), Vector3Eq(Ogre::Vector3(-10, -14, 0)));
+  EXPECT_THAT(object->getBoundingBox().getMaximum(), Vector3Eq(Ogre::Vector3(10, 10, 0)));
+}
+
+TEST_F(PathTestFixture, processMessage_transforms_ecef_billboards_in_double_precision) {
+  path_display_->findProperty("Line Style")->setValue("Billboards");
+  mockEcefTransformExpectation(*frame_manager_);
+
+  path_display_->processMessage(createEcefPathMessage());
+
+  auto object = rviz_default_plugins::findOneBillboardChain(scene_manager_->getRootSceneNode());
+  ASSERT_TRUE(object);
+  ASSERT_THAT(object->getNumChainElements(0), Eq(3u));
+
+  std::vector<Ogre::Vector3> positions;
+  for (uint16_t i = 0; i < object->getNumChainElements(0); ++i) {
+    positions.push_back(object->getChainElement(0, i).position);
+  }
+  EXPECT_THAT(
+    positions,
+    UnorderedElementsAre(
+      Vector3Eq(Ogre::Vector3(7, -8, 0)),
+      Vector3Eq(Ogre::Vector3(10, 10, 0)),
+      Vector3Eq(Ogre::Vector3(-10, -14, 0))));
+}
+
+TEST_F(PathTestFixture, processMessage_transforms_ecef_axes_in_double_precision) {
+  path_display_->findProperty("Pose Style")->setValue("Axes");
+  mockEcefTransformExpectation(*frame_manager_);
+
+  path_display_->processMessage(createEcefPathMessage(true));
+
+  auto axes = rviz_default_plugins::findAllAxes(scene_manager_->getRootSceneNode());
+  ASSERT_THAT(axes, SizeIs(3));
+  auto positions = rviz_default_plugins::getPositionsFromNodes(axes);
+  EXPECT_THAT(positions, Contains(Vector3Eq(Ogre::Vector3(7, -8, 0))));
+  EXPECT_THAT(positions, Contains(Vector3Eq(Ogre::Vector3(10, 10, 0))));
+  EXPECT_THAT(positions, Contains(Vector3Eq(Ogre::Vector3(-10, -14, 0))));
+
+  auto orientations = rviz_default_plugins::getOrientationsFromNodes(axes);
+  EXPECT_THAT(orientations, Each(QuaternionEq(expectedComposedOrientation())));
+}
+
+TEST_F(PathTestFixture, processMessage_transforms_ecef_arrows_in_double_precision) {
+  path_display_->findProperty("Pose Style")->setValue("Arrows");
+  mockEcefTransformExpectation(*frame_manager_);
+
+  path_display_->processMessage(createEcefPathMessage(true));
+
+  auto arrows = rviz_default_plugins::findAllArrows(scene_manager_->getRootSceneNode());
+  ASSERT_THAT(arrows, SizeIs(3));
+  auto positions = rviz_default_plugins::getPositionsFromNodes(arrows);
+  EXPECT_THAT(positions, Contains(Vector3Eq(Ogre::Vector3(7, -8, 0))));
+  EXPECT_THAT(positions, Contains(Vector3Eq(Ogre::Vector3(10, 10, 0))));
+  EXPECT_THAT(positions, Contains(Vector3Eq(Ogre::Vector3(-10, -14, 0))));
+
+  const Ogre::Quaternion pose_orientation(
+    0.7071067811865476f, 0.0f, 0.0f, 0.7071067811865476f);
+  const Ogre::Vector3 expected_direction =
+    expectedFrameOrientation() * pose_orientation * Ogre::Vector3(1, 0, 0);
+  const Ogre::Quaternion expected_arrow_orientation =
+    Ogre::Vector3::NEGATIVE_UNIT_Z.getRotationTo(expected_direction) *
+    Ogre::Quaternion(Ogre::Degree(-90), Ogre::Vector3::UNIT_X);
+  auto orientations = rviz_default_plugins::getOrientationsFromNodes(arrows);
+  EXPECT_THAT(orientations, Each(QuaternionEq(expected_arrow_orientation)));
 }
 
 TEST_F(PathTestFixture, processMessage_adds_vertices_to_scene) {
