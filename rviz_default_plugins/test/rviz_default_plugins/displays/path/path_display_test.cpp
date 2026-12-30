@@ -38,6 +38,8 @@
 #include <OgreMesh.h>
 #include <OgreManualObject.h>
 
+#include "geometry_msgs/msg/pose.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "visualization_msgs/msg/marker.hpp"
 #include "rclcpp/clock.hpp"
 
@@ -57,6 +59,28 @@ public:
   PathTestFixture()
   {
     path_display_ = std::make_shared<rviz_default_plugins::displays::PathDisplay>(context_.get());
+  }
+
+  void mockValidTransform(Ogre::Vector3 position, Ogre::Quaternion orientation)
+  {
+    geometry_msgs::msg::TransformStamped transform;
+    transform.transform.translation.x = position.x;
+    transform.transform.translation.y = position.y;
+    transform.transform.translation.z = position.z;
+    transform.transform.rotation.w = orientation.w;
+    transform.transform.rotation.x = orientation.x;
+    transform.transform.rotation.y = orientation.y;
+    transform.transform.rotation.z = orientation.z;
+    EXPECT_CALL(
+      *frame_manager_,
+      getTransform(
+        An<const std::string &>(),
+        A<rclcpp::Time>(),
+        A<geometry_msgs::msg::TransformStamped &>()))
+    .WillRepeatedly(
+      DoAll(
+        SetArgReferee<2>(transform),
+        Return(true)));
   }
 
   std::shared_ptr<rviz_default_plugins::displays::PathDisplay> path_display_;
@@ -98,7 +122,13 @@ nav_msgs::msg::Path::ConstSharedPtr createPathMessage()
 }
 
 TEST_F(PathTestFixture, processMessage_adds_nothing_to_scene_if_invalid_transformation) {
-  EXPECT_CALL(*frame_manager_, getTransform(_, _, _, _)).WillOnce(Return(false));  // NOLINT
+  EXPECT_CALL(
+    *frame_manager_,
+    getTransform(
+      An<const std::string &>(),
+      A<rclcpp::Time>(),
+      A<geometry_msgs::msg::TransformStamped &>()))
+  .WillOnce(Return(false));
 
   path_display_->processMessage(createPathMessage());
 
