@@ -57,6 +57,9 @@ public:
   MOCK_METHOD4(
     getTransform, bool(
       const std::string &, rclcpp::Time, Ogre::Vector3 &, Ogre::Quaternion &));
+  MOCK_METHOD3(
+    getTransform, bool(
+      const std::string &, rclcpp::Time, geometry_msgs::msg::TransformStamped &));
   MOCK_METHOD5(
     transform, bool(
       const std::string &,

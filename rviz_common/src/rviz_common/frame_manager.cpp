@@ -54,6 +54,18 @@
 namespace rviz_common
 {
 
+namespace
+{
+std::string
+stripLeadingSlash(const std::string & frame)
+{
+  if (!frame.empty() && frame.front() == '/') {
+    return frame.substr(1);
+  }
+  return frame;
+}
+}  // namespace
+
 FrameManager::FrameManager(
   rclcpp::Clock::SharedPtr clock, std::shared_ptr<transformation::FrameTransformer> transformer)
 : transformer_(transformer), sync_time_(0), clock_(clock)
@@ -225,6 +237,37 @@ bool FrameManager::getTransform(
 
   cache_.insert(std::make_pair(CacheKey(frame, time), CacheEntry(position, orientation)));
 
+  return true;
+}
+
+bool FrameManager::getTransform(
+  const std::string & frame,
+  rclcpp::Time time,
+  geometry_msgs::msg::TransformStamped & transform)
+{
+  transform = geometry_msgs::msg::TransformStamped();
+  if (!adjustTime(frame, time)) {
+    return false;
+  }
+
+  std::string fixed_frame;
+  {
+    std::lock_guard<std::mutex> lock(cache_mutex_);
+    fixed_frame = fixed_frame_;
+  }
+  if (fixed_frame.empty() || frame.empty()) {
+    return false;
+  }
+
+  try {
+    transform = transformer_->lookupTransform(
+      stripLeadingSlash(fixed_frame),
+      stripLeadingSlash(frame),
+      transformation::tf2_helpers::toTf2TimePoint(time));
+  } catch (const transformation::FrameTransformerException & exception) {
+    (void) exception;
+    return false;
+  }
   return true;
 }
 
