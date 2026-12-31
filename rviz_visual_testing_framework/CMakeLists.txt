@@ -94,7 +94,8 @@ target_link_libraries(rviz_visual_testing_framework PUBLIC
 # export information to downstream packages
 ament_export_dependencies(
   geometry_msgs
-  Qt${QT_VERSION_MAJOR}
+  Qt${QT_VERSION_MAJOR}Test
+  Qt${QT_VERSION_MAJOR}Widgets
   rclcpp
   rcutils
   rviz_common
