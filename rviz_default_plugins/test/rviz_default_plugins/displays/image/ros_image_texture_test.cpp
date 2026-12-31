@@ -32,6 +32,8 @@
 
 #include <algorithm>
 #include <cmath>
+#include <cstring>
+#include <limits>
 #include <memory>
 #include <vector>
 
@@ -276,4 +278,31 @@ TEST_F(RosImageTextureTestFixture, update_with_smooth_scaling_writes_new_image_t
   Ogre::PixelBox dst(mip1->getWidth(), mip1->getHeight(), 1, Ogre::PF_BYTE_RGB, mip1_data.data());
   mip1->blitToMemory(dst);
   ASSERT_TRUE(std::any_of(mip1_data.begin(), mip1_data.end(), [](uint8_t v) {return v != 0;}));
+}
+
+TEST_F(RosImageTextureTestFixture, non_finite_depth_values_do_not_turn_the_image_black) {
+  const float inf = std::numeric_limits<float>::infinity();
+  const float nan = std::numeric_limits<float>::quiet_NaN();
+  const std::vector<float> depth = {1.0f, 5.0f, 10.0f, 21.0f, inf, -inf, nan, 1.0f};
+  const std::vector<float> expected = {0.0f, 0.2f, 0.45f, 1.0f, 1.0f, 0.0f, 0.0f, 0.0f};
+
+  auto msg = std::make_shared<sensor_msgs::msg::Image>();
+  msg->width = 4;
+  msg->height = 2;
+  msg->encoding = sensor_msgs::image_encodings::TYPE_32FC1;
+  msg->step = msg->width * sizeof(float);
+  msg->data.resize(depth.size() * sizeof(float));
+  std::memcpy(msg->data.data(), depth.data(), msg->data.size());
+
+  ROSImageTexture texture;
+  texture.setNormalizeFloatImage(true);
+  texture.setMedianFrames(1);
+  texture.addMessage(msg);
+  ASSERT_TRUE(texture.update());
+
+  Ogre::Image image;
+  texture.getTexture()->convertToImage(image);
+  for (size_t i = 0; i < expected.size(); ++i) {
+    EXPECT_NEAR(image.getColourAt(i % 4, i / 4, 0).r, expected[i], 0.01) << "pixel " << i;
+  }
 }
