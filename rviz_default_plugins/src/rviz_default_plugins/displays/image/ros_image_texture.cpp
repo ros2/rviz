@@ -467,7 +467,7 @@ void ROSImageTexture::ensureTexture(uint32_t width, uint32_t height, Ogre::Pixel
     // LoadingState is UNLOADED (manually created textures are never load()-ed),
     // so createInternalResources() below would short-circuit and silently
     // skip rebuilding the GL texture.
-    texture_->freeInternalResources();
+    texture_->unload();
     texture_->setTextureType(Ogre::TEX_TYPE_2D);
     texture_->setWidth(width);
     texture_->setHeight(height);
