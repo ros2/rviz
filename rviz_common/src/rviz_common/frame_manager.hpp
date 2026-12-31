@@ -66,6 +66,8 @@ class FrameManager : public FrameManagerIface
   Q_OBJECT
 
 public:
+  using FrameManagerIface::getTransform;
+
   /// Constructor.
   /**
    * \param clock the clock used to get the current time.
@@ -135,6 +137,18 @@ public:
     rclcpp::Time time,
     Ogre::Vector3 & position,
     Ogre::Quaternion & orientation) override;
+
+  /// Return the pose for a frame relative to the fixed frame, in double precision.
+  /**
+   * \param[in] frame The frame to find the pose of.
+   * \param[in] time The time at which to get the pose.
+   * \param[out] transform The transform from the frame to the fixed frame.
+   * \return true on success, false on failure.
+   */
+  bool getTransform(
+    const std::string & frame,
+    rclcpp::Time time,
+    geometry_msgs::msg::TransformStamped & transform) override;
 
   /// Transform a pose from a frame into the fixed frame.
   /**

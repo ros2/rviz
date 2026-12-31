@@ -42,6 +42,8 @@
 #include <OgreSceneNode.h>
 #include <OgreTechnique.h>
 
+#include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+
 #include "rviz_common/logging.hpp"
 #include "rviz_common/msg_conversions.hpp"
 #include "rviz_common/properties/enum_property.hpp"
@@ -434,27 +436,32 @@ void PathDisplay::processMessage(nav_msgs::msg::Path::ConstSharedPtr msg)
   }
 
   // Lookup transform into fixed frame
-  Ogre::Vector3 position;
-  Ogre::Quaternion orientation;
-  if (!context_->getFrameManager()->getTransform(msg->header, position, orientation)) {
+  geometry_msgs::msg::TransformStamped transform;
+  if (!context_->getFrameManager()->getTransform(msg->header, transform)) {
     setMissingTransformToFixedFrame(msg->header.frame_id);
     return;
   }
   setTransformOk();
 
-  Ogre::Matrix4 transform(orientation);
-  transform.setTrans(position);
+  // Transform in double precision before passing the local path to Ogre helpers.
+  auto transformed_msg = std::make_shared<nav_msgs::msg::Path>(*msg);
+  for (auto & pose_stamped : transformed_msg->poses) {
+    geometry_msgs::msg::Pose transformed_pose;
+    tf2::doTransform(pose_stamped.pose, transformed_pose, transform);
+    pose_stamped.pose = transformed_pose;
+  }
+  const Ogre::Matrix4 identity = Ogre::Matrix4::IDENTITY;
 
   switch (style) {
     case LINES:
-      updateManualObject(manual_object, msg, transform);
+      updateManualObject(manual_object, transformed_msg, identity);
       break;
 
     case BILLBOARDS:
-      updateBillBoardLine(billboard_line, msg, transform);
+      updateBillBoardLine(billboard_line, transformed_msg, identity);
       break;
   }
-  updatePoseMarkers(bufferIndex, msg, transform);
+  updatePoseMarkers(bufferIndex, transformed_msg, identity);
 
   context_->queueRender();
 }

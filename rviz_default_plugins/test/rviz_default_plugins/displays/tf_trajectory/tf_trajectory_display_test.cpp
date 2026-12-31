@@ -90,7 +90,12 @@ public:
   /// for the latest available transform, which is the three-argument one.
   void mockLatestTransform(bool available)
   {
-    EXPECT_CALL(*frame_manager_, getTransform(_, _, _))  // NOLINT
+    EXPECT_CALL(
+      *frame_manager_,
+      getTransform(
+        An<const std::string &>(),
+        A<Ogre::Vector3 &>(),
+        A<Ogre::Quaternion &>()))
     .WillRepeatedly(
       DoAll(
         SetArgReferee<1>(Ogre::Vector3(1, 2, 3)),

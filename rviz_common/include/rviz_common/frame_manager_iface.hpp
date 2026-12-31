@@ -51,6 +51,7 @@
 #include <QObject>  // NOLINT: cpplint is unable to handle the include order here
 
 #include "geometry_msgs/msg/pose.hpp"
+#include "geometry_msgs/msg/transform_stamped.hpp"
 #include "rclcpp/clock.hpp"
 #include "rclcpp/time.hpp"
 
@@ -178,6 +179,36 @@ public:
     rclcpp::Time time,
     Ogre::Vector3 & position,
     Ogre::Quaternion & orientation) = 0;
+
+  /// Return the pose for a header relative to fixed frame, in 64bit precision.
+  /**
+   * \param[in] header The source of frame's name and time.
+   * \param[out] transform The transform from the header's frame to the fixed frame.
+   * \return true on success, false on failure.
+   */
+  template<typename Header>
+  bool
+  getTransform(
+    const Header & header,
+    geometry_msgs::msg::TransformStamped & transform)
+  {
+    rclcpp::Time time_stamp(header.stamp, RCL_ROS_TIME);
+    return getTransform(header.frame_id, time_stamp, transform);
+  }
+
+  /// Return the pose for a frame relative to fixed frame, in 64bit precision.
+  /**
+   * \param[in] frame The frame to find the pose.
+   * \param[in] time The time at which to get the pose.
+   * \param[out] transform The transform from frame to the fixed frame.
+   * \return true on success, false on failure.
+   */
+  virtual
+  bool
+  getTransform(
+    const std::string & frame,
+    rclcpp::Time time,
+    geometry_msgs::msg::TransformStamped & transform) = 0;
 
   /// Transform a pose from a frame into the fixed frame.
   /**
