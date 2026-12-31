@@ -51,6 +51,9 @@
 #include "rviz_rendering/logging.hpp"
 #include "rviz_rendering/resource_config.hpp"
 
+#ifdef __APPLE__
+#include "dummy_window_osx.hpp"
+#endif
 #include "string_helper.hpp"
 
 namespace rviz_rendering
@@ -101,13 +104,14 @@ void RenderSystem::Destroy()
 #if __linux__
   if (this->dummyDisplay) {
     Display * x11Display = static_cast<Display *>(this->dummyDisplay);
-    GLXContext x11Context = static_cast<GLXContext>(this->dummyContext);
-    glXDestroyContext(x11Display, x11Context);
     XDestroyWindow(x11Display, this->dummy_window_id_);
     XCloseDisplay(x11Display);
     this->dummyDisplay = nullptr;
-    XFree(this->dummyVisual);
-    this->dummyVisual = nullptr;
+  }
+#elif defined(__APPLE__)
+  if (this->dummy_window_id_) {
+    destroyDummyWindow(reinterpret_cast<void *>(this->dummy_window_id_));
+    this->dummy_window_id_ = 0;
   }
 #endif
   instance_ = 0;
@@ -157,6 +161,21 @@ RenderSystem::forceNoStereo()
   RVIZ_RENDERING_LOG_INFO("Forcing Stereo OFF");
 }
 
+namespace
+{
+
+// The directory is absolute, or relative to the prefix in which rviz_ogre_vendor is installed.
+std::filesystem::path get_ogre_directory(const std::string & directory)
+{
+  auto result = ament_index_cpp::get_resource("packages", "rviz_ogre_vendor");
+  if (!result.resourcePath) {
+    throw std::runtime_error("Could not find the package 'rviz_ogre_vendor'");
+  }
+  return result.resourcePath.value() / directory;
+}
+
+}  // namespace
+
 RenderSystem::RenderSystem()
 : dummy_window_id_(0), ogre_overlay_system_(nullptr), stereo_supported_(false)
 {
@@ -190,35 +209,23 @@ RenderSystem::setupDummyWindowId()
 {
   this->dummy_window_id_ = 0;
 #ifdef __linux__
-  this->dummyDisplay = XOpenDisplay(0);
+  this->dummyDisplay = XOpenDisplay(nullptr);
   if (!this->dummyDisplay) {
-    std::cerr << "Unable to open display: " << XDisplayName(0) << std::endl;
+    std::cerr << "Unable to open display: " << XDisplayName(nullptr) << std::endl;
     return;
   }
   Display * x11Display = static_cast<Display *>(this->dummyDisplay);
 
   int screen = DefaultScreen(x11Display);
 
-  int attribList[] = {GLX_RGBA, GLX_DOUBLEBUFFER, GLX_DEPTH_SIZE, 16,
-    GLX_STENCIL_SIZE, 8, None};
-
-  this->dummyVisual = glXChooseVisual(x11Display, screen, attribList);
-  if (!this->dummyVisual) {
-    std::cerr << "Unable to create glx visual" << std::endl;
-    return;
-  }
-
   this->dummy_window_id_ = XCreateSimpleWindow(
-    x11Display, RootWindow(this->dummyDisplay, screen), 0, 0, 1, 1, 0, 0, 0);
+    x11Display, RootWindow(x11Display, screen), 0, 0, 1, 1, 0, 0, 0);
 
-  this->dummyContext = glXCreateContext(x11Display, this->dummyVisual, nullptr, 1);
-  GLXContext x11Context = static_cast<GLXContext>(this->dummyContext);
-  if (!this->dummyContext) {
-    std::cerr << "Unable to create glx context" << std::endl;
-    return;
-  }
-
-  glXMakeCurrent(x11Display, this->dummy_window_id_, x11Context);
+  // Ensure the server has processed the window creation before Ogre
+  // (on a separate display connection) queries the window.
+  XSync(x11Display, False);
+#elif defined(__APPLE__)
+  this->dummy_window_id_ = reinterpret_cast<WindowIDType>(createDummyWindow());
 #endif
 }
 
@@ -242,7 +249,7 @@ RenderSystem::detectGlVersion()
   } else {
     Ogre::RenderSystem * renderSys = ogre_root_->getRenderSystem();
     // createRenderSystemCapabilities() called for side effects only
-    std::unique_ptr<Ogre::RenderSystemCapabilities>(renderSys->createRenderSystemCapabilities());
+    Ogre::Root::getSingleton().getRenderSystem()->getCapabilities();
     const Ogre::RenderSystemCapabilities * caps = renderSys->getCapabilities();
     int major = caps->getDriverVersion().major;
     int minor = caps->getDriverVersion().minor;
@@ -329,14 +336,7 @@ RenderSystem::setResourceDirectory()
 void
 RenderSystem::setPluginDirectory()
 {
-  auto result = ament_index_cpp::get_resource("packages", "rviz_ogre_vendor");
-#ifdef _WIN32
-  set_ogre_plugin_directory(
-    (result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "bin").string());
-#else
-  set_ogre_plugin_directory(
-    (result.resourcePath.value() / "opt" / "rviz_ogre_vendor" / "lib" / "OGRE").string());
-#endif
+  set_ogre_plugin_directory(get_ogre_directory(RVIZ_RENDERING_OGRE_PLUGIN_DIR).string());
 }
 
 void
@@ -520,6 +520,13 @@ RenderSystem::makeRenderWindow(
     RVIZ_RENDERING_LOG_ERROR(msg);
     throw std::runtime_error(msg);
   }
+
+  // Many RViz objects are scaled, which also scales their normals and thereby makes them darker or
+  // brighter. Ogre no longer enables this itself for the fixed-function pipeline since version 14.
+  // It is a state of the OpenGL context, and each window can have its own context.
+  Ogre::RenderSystem * render_system = ogre_root_->getRenderSystem();
+  render_system->_setRenderTarget(window);
+  render_system->setNormaliseNormals(true);
 
   // Hide dummy window immediately on Windows
   if (width <= 1) {

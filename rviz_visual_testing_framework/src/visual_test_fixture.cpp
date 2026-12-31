@@ -47,12 +47,13 @@
 #include "rviz_visual_testing_framework/internal/display_handler.hpp"
 #include "rviz_visual_testing_framework/page_objects/base_page_object.hpp"
 
-VisualTestFixture::VisualTestFixture()
+VisualTestFixture::VisualTestFixture(
+  const std::string & source_directory_path, const std::string & build_directory_path)
 {
   test_name_ = ::testing::UnitTest::GetInstance()->current_test_info()->name();
   executor_ = std::make_shared<Executor>();
-  src_directory_path_ = std::string(_SRC_DIR_PATH);
-  build_directory_path_ = std::string(_BUILD_DIR_PATH);
+  src_directory_path_ = source_directory_path;
+  build_directory_path_ = build_directory_path;
   visual_test_ = std::make_unique<VisualTest>(
     visualizer_app_, executor_, src_directory_path_, build_directory_path_);
   all_display_ids_vector_ = std::make_shared<std::vector<int>>();
@@ -96,15 +97,28 @@ void VisualTestFixture::SetUpTestCase()
           (package_share_directory / "config" /
           "visual_tests_test_image_config.rviz").string())));
   }
+
+  // Tests are non-interactive: suppress the save-changes prompt for the entire
+  // test lifetime so any close event (from teardown or otherwise) never blocks.
+  visualizer_app_->setShuttingDown(true);
 }
 
 void VisualTestFixture::TearDown()
 {
+  if (VisualTestFixture::visualizer_app_) {
+    // Suppress save-changes prompt from any close event that may fire during or
+    // after teardown; tests are non-interactive.
+    VisualTestFixture::visualizer_app_->setShuttingDown(true);
+  }
   display_handler_->removeAllDisplays();
 }
 
 void VisualTestFixture::TearDownTestCase()
 {
+  if (VisualTestFixture::visualizer_app_) {
+    // Suppress the save-changes prompt before teardown; tests are non-interactive.
+    VisualTestFixture::visualizer_app_->setShuttingDown(true);
+  }
   delete VisualTestFixture::visualizer_app_;
   delete VisualTestFixture::qapp_;
   VisualTestFixture::visualizer_app_ = nullptr;
@@ -192,7 +206,9 @@ void VisualTestFixture::addDisplayHelper(std::shared_ptr<BasePageObject> page_ob
 
 void VisualTestFixture::startApplication()
 {
-  executor_->queueAction([] {qapp_->quit();});
+  // Not quit(), which closes all windows with Qt 6. They are still needed by the next test, and on
+  // macOS Ogre crashes if it renders into a window which has just been closed.
+  executor_->queueAction([] {QCoreApplication::exit();});
   qapp_->exec();
 }
 

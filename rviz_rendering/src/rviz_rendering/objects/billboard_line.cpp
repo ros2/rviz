@@ -39,7 +39,9 @@
 #include <OgreMaterialManager.h>
 #include <OgreTechnique.h>
 
+#include <cmath>
 #include <iostream>
+#include <sstream>
 #include <stdexcept>
 #include <string>
 
@@ -196,8 +198,42 @@ void BillboardLine::addPoint(const Ogre::Vector3 & point, const Ogre::ColourValu
   e.position = point;
   e.width = width_;
   e.colour = color;
-  chain_containers_[current_chain_container_]->addChainElement(
-    current_line_ % chains_per_container_, e);
+  auto * chain = chain_containers_[current_chain_container_];
+  const auto chain_idx =
+    static_cast<size_t>(current_line_ % chains_per_container_);
+  chain->addChainElement(chain_idx, e);
+
+  // Adding this point promotes the previously-last element to a middle
+  // element, which is element 1 because the chain starts with the element
+  // added last. BillboardChain computes its tangent as (next - prev), so the
+  // quad width at a sharp turn projects only width*cos(theta/2) along each
+  // outgoing segment, which leaves a visible gap where the neighbouring
+  // quads meet. Widen the corner element by the miter factor (1/cos(theta/2))
+  // so the corner quad still covers a span of `width_` along both segments.
+  if (chain->getNumChainElements(chain_idx) >= 3) {
+    applyMiterWidthAt(chain, chain_idx, 1);
+  }
+}
+
+void BillboardLine::applyMiterWidthAt(
+  Ogre::BillboardChain * chain, size_t chain_idx, size_t elem_idx)
+{
+  const auto prev = chain->getChainElement(chain_idx, elem_idx - 1).position;
+  auto corner = chain->getChainElement(chain_idx, elem_idx);
+  const auto next = chain->getChainElement(chain_idx, elem_idx + 1).position;
+
+  const Ogre::Vector3 in_dir = (corner.position - prev).normalisedCopy();
+  const Ogre::Vector3 out_dir = (next - corner.position).normalisedCopy();
+  const float cos_turn =
+    Ogre::Math::Clamp(in_dir.dotProduct(out_dir), -1.0f, 1.0f);
+  // cos(theta/2) using the half-angle identity. Like in SVG, very sharp turns
+  // are not widened: where a path reverses, that would give long spikes.
+  constexpr float kMiterLimit = 4.0f;
+  const float cos_half = std::sqrt((1.0f + cos_turn) * 0.5f);
+  const float miter = cos_half * kMiterLimit > 1.0f ? 1.0f / cos_half : 1.0f;
+
+  corner.width = width_ * miter;
+  chain->updateChainElement(chain_idx, elem_idx, corner);
 }
 
 void BillboardLine::incrementChainContainerIfNecessary()
@@ -218,6 +254,17 @@ void BillboardLine::setLineWidth(float width)
       element.width = width;
       return element;
     });
+
+  // After resetting every element to the base width, re-apply the miter
+  // widening at every interior corner so sharp turns stay seamless.
+  for (uint32_t line = 0; line < num_lines_; ++line) {
+    auto * chain = chain_containers_[line / chains_per_container_];
+    const auto chain_idx = static_cast<size_t>(line % chains_per_container_);
+    const size_t n = chain->getNumChainElements(chain_idx);
+    for (size_t i = 1; i + 1 < n; ++i) {
+      applyMiterWidthAt(chain, chain_idx, i);
+    }
+  }
 }
 
 void BillboardLine::setPosition(const Ogre::Vector3 & position)

@@ -96,7 +96,7 @@ MovableText::MovableText(
   mRenderOp.vertexData = nullptr;
   this->setFontName(font_name_);
   // Set a reasonable default space width
-  space_width_ = font_->getGlyphAspectRatio('A') * char_height_ * effective_char_height_factor;
+  space_width_ = font_->getGlyphInfo('A').advance * char_height_ * effective_char_height_factor;
   this->setupGeometry();
 }
 
@@ -395,7 +395,7 @@ MovableText::calculateTotalDimensionsForPositioning(float & total_height, float 
     } else if (character == ' ') {
       current_width += space_width_;
     } else {
-      current_width += font_->getGlyphAspectRatio(character) * effective_char_height;
+      current_width += font_->getGlyphInfo(character).advance * effective_char_height;
     }
   }
   total_width = current_width > total_width ? current_width : total_width;
@@ -451,9 +451,13 @@ void MovableText::fillVertexBuffer(
       continue;
     }
 
-    Ogre::Real char_aspect_ratio = font_->getGlyphAspectRatio(character);
-    buffer.text_coords_ = font_->getGlyphTexCoords(character);
-    float char_width = char_aspect_ratio * char_height_;
+    // The texture only contains the visible part of a glyph. It starts at the bearing, and the next
+    // glyph starts at the advance.
+    const Ogre::GlyphInfo & glyph = font_->getGlyphInfo(character);
+    const float glyph_left = buffer.left_;
+    buffer.left_ += glyph.bearing * effective_char_height;
+    buffer.text_coords_ = glyph.uvRect;
+    float char_width = glyph.aspectRatio * char_height_;
 
     buffer.addTopLeft();
     buffer.addBottomLeft(char_height_);
@@ -463,7 +467,7 @@ void MovableText::fillVertexBuffer(
     buffer.addBottomLeft(char_height_);
     buffer.addBottomRight(char_width, char_height_);
 
-    buffer.left_ += char_aspect_ratio * effective_char_height;
+    buffer.left_ = glyph_left + glyph.advance * effective_char_height;
   }
 
   position_and_texture_buffer->unlock();

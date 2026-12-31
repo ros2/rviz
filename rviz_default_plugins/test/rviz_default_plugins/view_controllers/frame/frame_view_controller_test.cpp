@@ -119,7 +119,9 @@ public:
     static_cast<rviz_common::properties::BoolProperty *>(lock_property)->setBool(lock);
   }
 
-  void checkCameraLooksAlong(const Ogre::Vector3 & expected_direction, float tolerance = 0.001f)
+  // The view controller keeps the pitch 0.001 away from straight up and down, so the tolerance has
+  // to be a bit larger than that.
+  void checkCameraLooksAlong(const Ogre::Vector3 & expected_direction, float tolerance = 0.002f)
   {
     Ogre::Vector3 camera_direction =
       (frame_->getCamera()->getParentSceneNode()->getOrientation() *

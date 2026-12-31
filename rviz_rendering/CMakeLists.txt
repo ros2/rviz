@@ -98,6 +98,14 @@ add_library(rviz_rendering SHARED
   src/rviz_rendering/objects/wrench_visual.cpp
 )
 
+if(APPLE)
+  enable_language(OBJCXX)
+  target_sources(rviz_rendering PRIVATE src/rviz_rendering/dummy_window_osx.mm)
+  set_source_files_properties(src/rviz_rendering/dummy_window_osx.mm PROPERTIES
+    COMPILE_OPTIONS "-fno-objc-arc")
+  target_link_libraries(rviz_rendering PRIVATE "-framework Cocoa")
+endif()
+
 target_link_libraries(rviz_rendering PUBLIC
   ament_cmake_ros_core::ament_ros_defaults
   Qt6::Widgets
@@ -125,6 +133,19 @@ target_include_directories(rviz_rendering
 # Causes the visibility macros to use dllexport rather than dllimport,
 # which is appropriate when building the dll but not consuming it.
 target_compile_definitions(rviz_rendering PRIVATE "RVIZ_RENDERING_BUILDING_LIBRARY")
+
+# The directory of Ogre's plugins depends on the platform, and on whether Ogre is vendored, so take
+# it from Ogre's CMake config. Below the prefix of rviz_ogre_vendor it is stored relative to that
+# prefix, so that the installation stays relocatable.
+get_filename_component(_ogre_vendor_prefix "${rviz_ogre_vendor_DIR}/../../.." REALPATH)
+get_filename_component(_ogre_plugin_dir "${OGRE_PLUGIN_DIR}" REALPATH)
+file(RELATIVE_PATH _relative_ogre_plugin_dir "${_ogre_vendor_prefix}" "${_ogre_plugin_dir}")
+if(NOT _relative_ogre_plugin_dir MATCHES "^\\.\\." AND
+  NOT IS_ABSOLUTE "${_relative_ogre_plugin_dir}")
+  set(_ogre_plugin_dir "${_relative_ogre_plugin_dir}")
+endif()
+set_property(SOURCE src/rviz_rendering/render_system.cpp APPEND PROPERTY
+  COMPILE_DEFINITIONS "RVIZ_RENDERING_OGRE_PLUGIN_DIR=\"${_ogre_plugin_dir}\"")
 
 ament_export_dependencies(
   ament_cmake_ros_core

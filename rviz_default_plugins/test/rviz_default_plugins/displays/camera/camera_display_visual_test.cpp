@@ -52,8 +52,13 @@ public:
 
 TEST_F(VisualTestFixture, test_camera_display_with_published_image) {
   auto points = {nodes::createPoint(0, 0, 10)};
+  // image_transport::getCameraInfoTopic("/image") resolves to "/camera_info"
+  // (it strips the last segment and appends "/camera_info"), so the
+  // CameraInfoPublisher must publish on "/camera_info" for the CameraDisplay's
+  // camera info subscription to match.
   std::vector<PublisherWithFrame> publishers = {
-    PublisherWithFrame(std::make_shared<nodes::CameraInfoPublisher>(), "image"),
+    PublisherWithFrame(
+      std::make_shared<nodes::CameraInfoPublisher>("camera_info_frame", "/camera_info"), "image"),
     PublisherWithFrame(std::make_shared<nodes::ImagePublisher>(), "image_frame"),
     PublisherWithFrame(std::make_shared<nodes::PointCloudPublisher>(points), "pointcloud_frame")
   };

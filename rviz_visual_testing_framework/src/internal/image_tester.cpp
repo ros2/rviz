@@ -31,6 +31,8 @@
 
 #include <gtest/gtest.h>
 
+#include <fstream>
+
 #include <OgreColourValue.h>
 #include <OgreDataStream.h>
 #include <OgreMath.h>
